@@ -550,6 +550,12 @@ export default function App() {
           <MultiCameraOverlay
             visible={effectiveMultiCam}
             onClose={() => setMultiCamOpen(false)}
+            stationLabel={
+              (() => {
+                const sid = autoTaskSnap?.activeSpec?.stationId ?? snapshot.activeStationId;
+                return sid ? `WB-${sid.slice(-2)}` : undefined;
+              })()
+            }
           />
 
           {outcomeTaskId && autoTaskSnap?.records[outcomeTaskId] && !autoTaskSnap.active && (() => {

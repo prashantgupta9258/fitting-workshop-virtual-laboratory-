@@ -1,10 +1,8 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { WorkpieceEdgeId } from '../config/operation01Config';
 import {
   MeasurementFeatureId,
@@ -88,17 +86,21 @@ export class WorkshopScene {
   private particles: WorkshopParticles;
   private cancelGLBLoad: () => void = () => {};
   private multiCamEnabled = false;
-  private topCam = new THREE.PerspectiveCamera(36, 214 / 122, 0.04, 20);
-  private frontCam = new THREE.PerspectiveCamera(36, 214 / 122, 0.04, 20);
-  private sideCam = new THREE.PerspectiveCamera(36, 214 / 122, 0.04, 20);
+  private topCam = new THREE.PerspectiveCamera(36, 321 / 183, 0.04, 20);
+  private frontCam = new THREE.PerspectiveCamera(36, 321 / 183, 0.04, 20);
+  private sideCam = new THREE.PerspectiveCamera(36, 321 / 183, 0.04, 20);
   private pipTarget = new THREE.Vector3();
+  private pipDesired = new THREE.Vector3();
+  private pipHandPos = new THREE.Vector3();
+  private fpTaskFocus = new THREE.Vector3();
   private pipBox = new THREE.Box3();
+  private pipLastStationId: StationId | null = null;
+  private pipInitialized = false;
   private sizeScratch = new THREE.Vector2();
   private fpsEl: HTMLDivElement | null = null;
   private fpsAccumSec = 0;
   private fpsFrames = 0;
   private composer: EffectComposer | null = null;
-  private planarReflector: Reflector | null = null;
   private usePostFx = false;
   private smoothFocusTarget: {
     pos: { x: number; z: number };
@@ -245,34 +247,13 @@ export class WorkshopScene {
     this.unsubOp05Instructor = this.workpieceManager.op05.subscribe(syncInstructorOnly);
     this.syncInstructor();
 
-    // 4. Subtle real-time planar reflection on WB-03 lapped cast-iron Surface Plate (desktop GPU only)
-    if (!this.isSoftwareGl && !isTouch) {
-      const refGeo = new THREE.PlaneGeometry(0.58, 0.46);
-      const reflector = new Reflector(refGeo, {
-        clipBias: 0.004,
-        textureWidth: 256,
-        textureHeight: 256,
-        color: 0x3b4148,
-      });
-      reflector.rotation.x = -Math.PI / 2;
-      reflector.position.set(-3.65, 1.006, 0.0);
-      this.scene.add(reflector);
-      this.planarReflector = reflector;
-    }
+    // Planar reflection & bloom removed per user request to eliminate light reflection repetition.
 
-    // 7. Color Grading + 9. Emissive Bloom via EffectComposer (desktop GPU only for 150+ FPS on mobile!)
+    // Color Grading via EffectComposer (desktop GPU only for 150+ FPS on mobile!)
     this.usePostFx = !this.isSoftwareGl && !isTouch;
     if (this.usePostFx) {
       const composer = new EffectComposer(this.renderer);
       composer.addPass(new RenderPass(this.scene, this.cameraController.camera));
-
-      const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(width, height),
-        0.22, // subtle glowing fluorescent tubes & punch sparks
-        0.45,
-        0.92,
-      );
-      composer.addPass(bloomPass);
 
       const colorGradeShader = {
         uniforms: {
@@ -435,6 +416,8 @@ export class WorkshopScene {
     // Active First-Person Playing Mode
     const settings = this.simState.getSettings();
     const isInspecting = this.simState.getSnapshot().isCloseInspecting;
+    // Hide hands while inspecting a tool (mounted tool remains visible).
+    this.cameraController.hands.setHandMeshesVisible(!isInspecting);
     const { dx, dy } = this.inputManager.consumeLookDelta();
     const isWorkingTool = autoControlling
       ? false
@@ -445,6 +428,11 @@ export class WorkshopScene {
           dt,
           nowMs,
         );
+    // Make hands semi-transparent (see-through) during tasks so work is visible through them.
+    this.cameraController.hands.setTranslucent(
+      autoControlling || (isWorkingTool && !isInspecting),
+      0.36,
+    );
     if (!autoControlling && (dx !== 0 || dy !== 0)) {
       if (isInspecting) {
         this.interactionManager.handleInspectOrbitDelta(dx, dy);
@@ -477,6 +465,43 @@ export class WorkshopScene {
       if (Math.hypot(nx - this.smoothFocusTarget.pos.x, nz - this.smoothFocusTarget.pos.z) < 0.025) {
         this.smoothFocusTarget = null;
       }
+    } else if (autoControlling && this.autoTaskAnimator.getActiveFocusPoint(this.fpTaskFocus)) {
+      // Follow active workbench task (hand/tool + workpiece contact) in First-Person View too
+      const playerPos = this.playerController.getPosition();
+      const taskStationId = this.autoTaskAnimator.getActiveStationId();
+      if (taskStationId) {
+        const st = WORKBENCH_STATIONS.find((w) => w.id === taskStationId);
+        if (st) {
+          const isLeftBay = st.center.x < 0;
+          const idealStandX = isLeftBay ? st.center.x + 1.58 : st.center.x - 1.58;
+          // Gently track laterally along the bench aisle side so hands & tool stay framed
+          const idealStandZ = THREE.MathUtils.clamp(
+            this.fpTaskFocus.z,
+            st.center.z - st.benchDimensions.width * 0.28,
+            st.center.z + st.benchDimensions.width * 0.28,
+          );
+          const nx = THREE.MathUtils.damp(playerPos.x, idealStandX, 4.5, dt);
+          const nz = THREE.MathUtils.damp(playerPos.z, idealStandZ, 4.5, dt);
+          this.playerController.setPosition({ x: nx, y: 0, z: nz });
+        }
+      }
+
+      const eyePos = this.cameraController.camera.position;
+      const toX = this.fpTaskFocus.x - eyePos.x;
+      const toY = this.fpTaskFocus.y - eyePos.y;
+      const toZ = this.fpTaskFocus.z - eyePos.z;
+      const horizDist = Math.max(0.15, Math.hypot(toX, toZ));
+      const desiredYaw = Math.atan2(-toX, -toZ);
+      const desiredPitch = THREE.MathUtils.clamp(Math.atan2(toY, horizDist), -0.82, -0.05);
+
+      const currYaw = this.cameraController.getYaw();
+      let deltaYaw = desiredYaw - currYaw;
+      while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+      while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
+      const nextYaw = currYaw + deltaYaw * Math.min(1, dt * 6.0);
+      const currPitch = this.cameraController.getPitch();
+      const nextPitch = THREE.MathUtils.damp(currPitch, desiredPitch, 6.0, dt);
+      this.cameraController.setTargetOrientation(nextYaw, nextPitch);
     }
 
     const moveResult = this.playerController.update(
@@ -489,7 +514,10 @@ export class WorkshopScene {
       this.audioManager.playFootstep();
     }
 
-    this.simState.setActiveStation(moveResult.nearbyStation ? moveResult.nearbyStation.id : null);
+    const taskStationIdForHud = autoControlling ? this.autoTaskAnimator.getActiveStationId() : null;
+    this.simState.setActiveStation(
+      taskStationIdForHud ?? (moveResult.nearbyStation ? moveResult.nearbyStation.id : null),
+    );
 
     this.cameraController.updateFirstPerson(
       this.playerController.getPosition(),
@@ -1029,8 +1057,39 @@ export class WorkshopScene {
 
   /**
    * Renders main first-person view plus 3 synchronized inspection cameras
-   * (TOP, FRONT, SIDE) docked cleanly along the right edge when enabled.
+   * (TOP, FRONT, SIDE) docked cleanly along the left edge when enabled.
+   * Dynamically switches to the active task's / player's workbench (WB-01..WB-05)
+   * and smoothly tracks the live hand/tool position over that workbench.
    */
+  private resolveActiveCameraStation(): (typeof WORKBENCH_STATIONS)[number] {
+    const taskStationId = this.autoTaskAnimator.getActiveStationId();
+    if (taskStationId) {
+      const s = WORKBENCH_STATIONS.find((w) => w.id === taskStationId);
+      if (s) return s;
+    }
+
+    const activeId = this.simState.getSnapshot().activeStationId;
+    if (activeId) {
+      const s = WORKBENCH_STATIONS.find((w) => w.id === activeId);
+      if (s) return s;
+    }
+
+    // Fallback: pick nearest workbench to player camera position
+    const camPos = this.cameraController.camera.position;
+    let best = WORKBENCH_STATIONS[0];
+    let bestDistSq = Infinity;
+    for (const s of WORKBENCH_STATIONS) {
+      const dx = camPos.x - s.center.x;
+      const dz = camPos.z - s.center.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        best = s;
+      }
+    }
+    return best;
+  }
+
   private renderFrame(): void {
     this.renderer.getSize(this.sizeScratch);
     const fullW = Math.max(1, this.sizeScratch.x);
@@ -1046,31 +1105,86 @@ export class WorkshopScene {
 
     if (!this.multiCamEnabled || this.simState.getMode() !== 'playing') return;
 
-    // Resolve live target around active workpiece / vice contact zone
-    const wp = this.objectManager.getItem('wb01_steel_workpiece');
-    if (wp) {
-      wp.rootObject.updateWorldMatrix(true, false);
-      this.pipBox.setFromObject(wp.rootObject);
-      if (!this.pipBox.isEmpty()) {
-        this.pipBox.getCenter(this.pipTarget);
-      } else {
-        wp.rootObject.getWorldPosition(this.pipTarget);
-      }
-    } else {
-      this.pipTarget.set(-3.65, 1.0, 6.5);
-    }
-
-    const activeStation = WORKBENCH_STATIONS.find(
-      (s) => s.id === this.simState.getSnapshot().activeStationId,
-    );
-    const isLeft = activeStation ? activeStation.center.x < 0 : this.pipTarget.x < 0;
+    const activeStation = this.resolveActiveCameraStation();
+    const benchTopY = activeStation.benchDimensions.height;
+    const isLeft = activeStation.center.x < 0;
     const facingX = isLeft ? 1 : -1;
 
-    // 1. TOP VIEW — direct overhead
+    // 1. Resolve baseline workpiece/fixture target for THIS specific workbench
+    const targetIdsByStation: Record<StationId, string[]> = {
+      workbench_01: ['wb01_steel_workpiece', 'wb01_bench_vice'],
+      workbench_02: ['wb02_steel_workpiece', 'wb02_training_specimen', 'wb02_workpiece_support'],
+      workbench_03: ['wb03_steel_workpiece', 'wb03_surface_plate'],
+      workbench_04: ['wb04_steel_workpiece', 'wb04_workpiece_support'],
+      workbench_05: ['wb05_steel_workpiece', 'wb05_inspection_table'],
+    };
+
+    const hasAutoFocus = this.autoTaskAnimator.getActiveFocusPoint(this.pipDesired);
+    if (!hasAutoFocus) {
+      let foundTarget = false;
+      const candidates = targetIdsByStation[activeStation.id];
+      for (const id of candidates) {
+        const item = this.objectManager.getItem(id);
+        if (!item) continue;
+        item.rootObject.updateWorldMatrix(true, false);
+        this.pipBox.setFromObject(item.rootObject);
+        if (!this.pipBox.isEmpty()) {
+          this.pipBox.getCenter(this.pipDesired);
+        } else {
+          item.rootObject.getWorldPosition(this.pipDesired);
+        }
+        foundTarget = true;
+        break;
+      }
+      if (!foundTarget) {
+        this.pipDesired.set(activeStation.center.x, benchTopY + 0.08, activeStation.center.z);
+      }
+
+      // Blend with live first-person hand position when working near this bench
+      if (this.cameraController.hands.getHandFocusWorldPosition(this.pipHandPos)) {
+        const dx = this.pipHandPos.x - activeStation.center.x;
+        const dz = this.pipHandPos.z - activeStation.center.z;
+        const distHoriz = Math.hypot(dx, dz);
+        if (distHoriz < 1.35) {
+          // Clamp hand target tightly over the active bench top so camera stays clean
+          const halfW = activeStation.benchDimensions.width * 0.42;
+          const halfD = activeStation.benchDimensions.depth * 0.42;
+          this.pipHandPos.x = THREE.MathUtils.clamp(
+            this.pipHandPos.x,
+            activeStation.center.x - halfD,
+            activeStation.center.x + halfD,
+          );
+          this.pipHandPos.z = THREE.MathUtils.clamp(
+            this.pipHandPos.z,
+            activeStation.center.z - halfW,
+            activeStation.center.z + halfW,
+          );
+          this.pipHandPos.y = THREE.MathUtils.clamp(
+            this.pipHandPos.y,
+            benchTopY + 0.02,
+            benchTopY + 0.28,
+          );
+          this.pipDesired.lerp(this.pipHandPos, 0.58);
+        }
+      }
+    }
+
+    // Smoothly track hand motion, snapping cleanly when switching between workbenches
+    const switchedBench = this.pipLastStationId !== activeStation.id;
+    const distJump = this.pipTarget.distanceTo(this.pipDesired);
+    if (!this.pipInitialized || switchedBench || distJump > 1.2) {
+      this.pipTarget.copy(this.pipDesired);
+      this.pipLastStationId = activeStation.id;
+      this.pipInitialized = true;
+    } else {
+      this.pipTarget.lerp(this.pipDesired, 0.18);
+    }
+
+    // 1. TOP VIEW — direct overhead following hand/workpiece
     this.topCam.position.set(this.pipTarget.x, this.pipTarget.y + 0.56, this.pipTarget.z + 0.001);
     this.topCam.lookAt(this.pipTarget);
 
-    // 2. FRONT VIEW — looking toward the workpiece from the aisle side
+    // 2. FRONT VIEW — looking toward the active workbench from the aisle side
     this.frontCam.position.set(
       this.pipTarget.x + facingX * 0.52,
       this.pipTarget.y + 0.18,
@@ -1078,16 +1192,17 @@ export class WorkshopScene {
     );
     this.frontCam.lookAt(this.pipTarget);
 
-    // 3. SIDE VIEW — clear elevated profile showing tool angle & stroke (away from bench vice casting)
+    // 3. SIDE VIEW — clear elevated profile showing tool angle & stroke (away from vice casting)
+    const sideOffsetZ = activeStation.id === 'workbench_01' ? -0.56 : 0.56;
     this.sideCam.position.set(
       this.pipTarget.x + facingX * 0.16,
       this.pipTarget.y + 0.22,
-      this.pipTarget.z - 0.56,
+      this.pipTarget.z + sideOffsetZ,
     );
     this.sideCam.lookAt(this.pipTarget);
 
-    const pipW = 214;
-    const pipH = 122;
+    const pipW = 321;
+    const pipH = 183;
     const gap = 8;
     const leftMargin = 12;
     const topStart = 76;
@@ -1119,10 +1234,6 @@ export class WorkshopScene {
     this.visualGuidance.dispose();
     this.particles.dispose();
     this.composer?.dispose();
-    if (this.planarReflector) {
-      this.planarReflector.geometry.dispose();
-      this.planarReflector.dispose();
-    }
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
     this.resizeObserver.disconnect();

@@ -4,6 +4,7 @@ import { Camera, X } from 'lucide-react';
 interface MultiCameraOverlayProps {
   visible: boolean;
   onClose: () => void;
+  stationLabel?: string;
 }
 
 const VIEWS = [
@@ -19,6 +20,7 @@ const VIEWS = [
 export const MultiCameraOverlay: React.FC<MultiCameraOverlayProps> = ({
   visible,
   onClose,
+  stationLabel,
 }) => {
   if (!visible) return null;
 
@@ -26,13 +28,13 @@ export const MultiCameraOverlay: React.FC<MultiCameraOverlayProps> = ({
     <div
       data-testid="multi-cam-overlay"
       className="fixed left-3 top-[76px] z-20 flex flex-col gap-2 pointer-events-none select-none"
-      style={{ width: 214 }}
+      style={{ width: 321 }}
     >
       {VIEWS.map((v, idx) => (
         <div
           key={v.id}
           className="relative rounded border border-amber-500/75 shadow-lg overflow-hidden"
-          style={{ width: 214, height: 122 }}
+          style={{ width: 321, height: 183 }}
         >
           <div
             className="flex items-center justify-between px-2 py-0.5 text-[9.5px] font-mono"
@@ -41,6 +43,11 @@ export const MultiCameraOverlay: React.FC<MultiCameraOverlayProps> = ({
             <span className="flex items-center gap-1 text-[#e5a918] font-bold tracking-wider">
               <Camera className="w-2.5 h-2.5" />
               {v.label}
+              {idx === 0 && stationLabel && (
+                <span className="ml-0.5 px-1 rounded bg-amber-500/20 text-amber-200 text-[8px] font-bold">
+                  {stationLabel}
+                </span>
+              )}
             </span>
             <span className="text-stone-300 text-[8.5px]">{v.sub}</span>
             {idx === 0 && (

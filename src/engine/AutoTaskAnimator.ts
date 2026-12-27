@@ -245,6 +245,30 @@ export class AutoTaskAnimator {
     return this.tasks.getSnapshot().activeSpec?.targetObjectId ?? null;
   }
 
+  public getActiveStationId(): AutoTaskSpec['stationId'] | null {
+    const snap = this.tasks.getSnapshot();
+    return snap.active ? snap.activeSpec?.stationId ?? null : null;
+  }
+
+  /**
+   * Writes the live world-space focus point following the active hand/tool
+   * and contact target on the running task's workbench (zero-GC).
+   */
+  public getActiveFocusPoint(out: THREE.Vector3): boolean {
+    const snap = this.tasks.getSnapshot();
+    if (!snap.active || !snap.activeSpec) return false;
+
+    const phase = snap.activePhaseId;
+    if (phase === 'operate' || phase === 'validate') {
+      // Lock tightly onto contact point while still tracking moving hand/tool
+      out.copy(this.currentContactWorldPos).lerp(this.currentToolWorldPos, 0.35);
+    } else {
+      // Follow hand carrying tool between rack and workpiece
+      out.copy(this.currentToolWorldPos).lerp(this.currentContactWorldPos, 0.25);
+    }
+    return true;
+  }
+
   private once(key: string, fn: () => void): void {
     if (this.appliedCheckpoints.has(key)) return;
     this.appliedCheckpoints.add(key);

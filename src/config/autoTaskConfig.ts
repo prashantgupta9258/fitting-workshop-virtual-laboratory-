@@ -214,7 +214,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     secondaryToolId: 'wb01_flat_file_smooth',
     targetObjectId: 'wb01_steel_workpiece',
     motionKind: 'file_stroke',
-    dependsOnTaskIds: ['wb01_t3_clamp_vice'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Front and right edge burr roughness reduces smoothly to 100%.',
     phaseCopy: {
       explain: 'Now we hold the flat file with both hands and draw steady forward strokes across sharp burrs.',
@@ -243,7 +243,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     secondaryToolId: 'wb01_steel_rule',
     targetObjectId: 'wb01_steel_workpiece',
     motionKind: 'rule_check',
-    dependsOnTaskIds: ['wb01_t4_deburr_edges'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Locks primary datum edge and marks OP 01 complete.',
     phaseCopy: {
       explain: 'All future measurements reference this datum. We will verify straightness and 90° squareness.',
@@ -303,7 +303,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     primaryToolId: 'wb02_vernier_caliper',
     targetObjectId: 'wb02_steel_workpiece',
     motionKind: 'caliper_measure',
-    dependsOnTaskIds: ['wb02_t1_steel_rule'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Closes jaws, engages slider lock, and logs vernier readings.',
     phaseCopy: {
       explain: 'With two hands, we open the vernier jaws, gently contact the faces, lock, and read the scale.',
@@ -331,7 +331,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     primaryToolId: 'wb02_outside_micrometer',
     targetObjectId: 'wb02_steel_workpiece',
     motionKind: 'micrometer_measure',
-    dependsOnTaskIds: ['wb02_t2_vernier_caliper'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Engages ratchet stop and records 8.00 mm thickness.',
     phaseCopy: {
       explain: 'Always use the ratchet stop on a micrometer to apply consistent measuring force.',
@@ -359,7 +359,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     primaryToolId: 'wb02_inside_gauge',
     targetObjectId: 'wb02_training_specimen',
     motionKind: 'inside_measure',
-    dependsOnTaskIds: ['wb02_t3_outside_micrometer'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Records internal slot width reading from the WB-02 specimen.',
     phaseCopy: {
       explain: 'We place the inside gauge centered inside the specimen slot and expand until light slip contact.',
@@ -387,7 +387,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     primaryToolId: 'wb02_depth_micrometer',
     targetObjectId: 'wb02_training_specimen',
     motionKind: 'depth_measure',
-    dependsOnTaskIds: ['wb02_t4_inside_gauge'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Verifies base alignment, records depth, completes OP 02.',
     phaseCopy: {
       explain: 'Press the depth bridge flat against the upper rim before lowering the rod to the pocket floor.',
@@ -475,7 +475,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     primaryToolId: 'wb03_steel_rule',
     targetObjectId: 'wb03_steel_workpiece',
     motionKind: 'datum_confirm',
-    dependsOnTaskIds: ['wb03_t2_apply_dye'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Confirms datum alignment against OP 01 reference edge.',
     phaseCopy: {
       explain: 'Confirming the same datum edge guarantees zero accumulated dimensional error.',
@@ -504,7 +504,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     secondaryToolId: 'wb03_scriber',
     targetObjectId: 'wb03_steel_workpiece',
     motionKind: 'height_scribe',
-    dependsOnTaskIds: ['wb03_t3_confirm_datum'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Progressively scribes 8 mm, 25 mm & 45 mm white lines on blue dye.',
     phaseCopy: {
       explain: 'Slide the locked height gauge smoothly across the surface plate to draw one crisp line per height.',
@@ -565,7 +565,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     secondaryToolId: 'wb04_bevel_protractor',
     targetObjectId: 'wb04_steel_workpiece',
     motionKind: 'square_protractor_scribe',
-    dependsOnTaskIds: ['wb04_t1_seat_anvil'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Draws X=22, X=78 (90°) lines and 45° diagonal on steel.',
     phaseCopy: {
       explain: 'We seat the try square flush for 90° lines, then lock the bevel protractor at 45° to scribe the bevel line.',
@@ -593,7 +593,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     primaryToolId: 'wb04_divider',
     targetObjectId: 'wb04_steel_workpiece',
     motionKind: 'divider_sweep',
-    dependsOnTaskIds: ['wb04_t2_perp_angular'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Draws crisp R14 circle and R10 arc on the workpiece surface.',
     phaseCopy: {
       explain: 'Anchor one divider leg firmly at the intersection and tilt slightly while sweeping smoothly.',
@@ -622,7 +622,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     secondaryToolId: 'wb04_centre_punch',
     targetObjectId: 'wb04_steel_workpiece',
     motionKind: 'punch_hammer',
-    dependsOnTaskIds: ['wb04_t3_divider_arcs'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Punches permanent metallic indentations at C1, C2 & C3.',
     phaseCopy: {
       explain: 'Keep the punch strictly vertical (≤5° tilt) and give one crisp hammer tap on each centre intersection.',
@@ -740,7 +740,7 @@ export const AUTO_TASKS: AutoTaskSpec[] = [
     primaryToolId: 'wb05_inspection_report',
     targetObjectId: 'wb05_inspection_report',
     motionKind: 'report_signoff',
-    dependsOnTaskIds: ['wb05_t3_loupe_inspect'],
+    dependsOnTaskIds: [],
     workpieceChangesSummary: 'Completes checklist verification and signs off LAB-05.',
     phaseCopy: {
       explain: 'All physical inspections are done. Now we review the LAB-05 checklist and sign off the report.',

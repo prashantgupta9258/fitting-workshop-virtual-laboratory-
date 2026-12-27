@@ -94,6 +94,12 @@ export class FirstPersonHands {
   private currentInspectPitch = 0;
   private currentInspectZoom = 0;
 
+  private _handWorldRight = new THREE.Vector3();
+  private _handWorldLeft = new THREE.Vector3();
+  private isTranslucent = false;
+  private handMeshesHidden = false;
+  private handMaterialList: THREE.Material[] = [];
+
   private leftTarget: PoseTarget = {
     pos: new THREE.Vector3(),
     rot: new THREE.Euler(),
@@ -214,6 +220,21 @@ export class FirstPersonHands {
     // Initialize cleanly at idle pose so no first-frame snap
     this.leftHand.root.position.set(-0.27, -0.24, -0.37);
     this.rightHand.root.position.set(0.27, -0.24, -0.37);
+
+    // Collect hand/sleeve materials (excluding mounted tool sockets) for see-through task mode
+    const collectHandMats = (obj: THREE.Object3D, set: Set<THREE.Material>) => {
+      if (obj === this.rightToolSocket || obj === this.leftToolSocket) return;
+      if ((obj as THREE.Mesh).isMesh) {
+        const m = (obj as THREE.Mesh).material;
+        if (Array.isArray(m)) m.forEach((x) => set.add(x));
+        else if (m) set.add(m);
+      }
+      for (const child of obj.children) collectHandMats(child, set);
+    };
+    const matSet = new Set<THREE.Material>();
+    collectHandMats(this.leftHand.root, matSet);
+    collectHandMats(this.rightHand.root, matSet);
+    this.handMaterialList = Array.from(matSet);
   }
 
   private trackGeo<T extends THREE.BufferGeometry>(g: T): T {
@@ -519,10 +540,30 @@ export class FirstPersonHands {
   }
 
   /**
+   * Writes the live world-space focus point of the active hand(s) (zero-GC).
+   * In two-handed mode returns the midpoint between both palms so cameras frame the grip.
+   */
+  public getHandFocusWorldPosition(out: THREE.Vector3): boolean {
+    if (!this.group.visible) return false;
+    this.rightHand.palm.updateWorldMatrix(true, false);
+    this.rightHand.palm.getWorldPosition(this._handWorldRight);
+    if (this.holdingMode === 'two_handed') {
+      this.leftHand.palm.updateWorldMatrix(true, false);
+      this.leftHand.palm.getWorldPosition(this._handWorldLeft);
+      out.copy(this._handWorldRight).lerp(this._handWorldLeft, 0.5);
+    } else {
+      out.copy(this._handWorldRight);
+    }
+    return true;
+  }
+
+  /**
    * Hides all hand/sleeve/finger meshes while keeping tool sockets active and visible
    * so picked-up 3D tools remain visible during hands-free gameplay and auto-tasks.
    */
   public setHandMeshesVisible(visible: boolean): void {
+    if (this.handMeshesHidden === !visible) return;
+    this.handMeshesHidden = !visible;
     const hideTree = (obj: THREE.Object3D) => {
       if (obj === this.rightToolSocket || obj === this.leftToolSocket) return;
       if ((obj as THREE.Mesh).isMesh) {
@@ -534,6 +575,22 @@ export class FirstPersonHands {
     };
     hideTree(this.leftHand.root);
     hideTree(this.rightHand.root);
+  }
+
+  /**
+   * Makes hand/sleeve meshes semi-transparent (see-through) during tasks so the user
+   * can clearly see the tool tip and workpiece through the hands.
+   * Never affects mounted 3D tools in tool sockets.
+   */
+  public setTranslucent(enabled: boolean, opacity = 0.36): void {
+    if (this.isTranslucent === enabled) return;
+    this.isTranslucent = enabled;
+    for (const mat of this.handMaterialList) {
+      mat.transparent = enabled;
+      mat.opacity = enabled ? opacity : 1.0;
+      mat.depthWrite = !enabled;
+      mat.needsUpdate = true;
+    }
   }
 
   public setAnimationState(
