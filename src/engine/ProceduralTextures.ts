@@ -1210,7 +1210,7 @@ function drawToolIcon(
   ctx.restore();
 }
 
-/** High-resolution illustrated workshop tool chart poster texture for walls. */
+/** High-resolution (1.5X) illustrated workshop tool chart poster texture for walls. */
 export function createToolPosterTexture(
   title: string,
   subtitle: string,
@@ -1218,42 +1218,44 @@ export function createToolPosterTexture(
   tools: ToolPosterEntry[],
   maxAnisotropy: number,
 ): THREE.CanvasTexture {
-  const [canvas, ctx] = createCanvas(1024, 768);
+  const W = 1536;
+  const H = 1152;
+  const [canvas, ctx] = createCanvas(W, H);
 
   // Clean warm cream drafting chart paper
   ctx.fillStyle = '#f6efe0';
-  ctx.fillRect(0, 0, 1024, 768);
+  ctx.fillRect(0, 0, W, H);
 
   // Outer charcoal border
   ctx.strokeStyle = '#201c18';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(10, 10, 1004, 748);
+  ctx.lineWidth = 14;
+  ctx.strokeRect(14, 14, W - 28, H - 28);
 
   // Top bold header banner
   ctx.fillStyle = accentColor;
-  ctx.fillRect(18, 18, 988, 96);
+  ctx.fillRect(26, 26, W - 52, 142);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 42px Arial, sans-serif';
+  ctx.font = 'bold 60px Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(title, 512, 66);
+  ctx.fillText(title, W / 2, 98);
 
-  ctx.fillStyle = 'rgba(255,255,255,0.88)';
-  ctx.font = 'bold 19px monospace';
-  ctx.fillText(subtitle, 512, 98);
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = 'bold 26px monospace';
+  ctx.fillText(subtitle, W / 2, 146);
 
-  // 2-column grid of ALL illustrated tool/fixture/workpiece/doc cards (auto-scales cleanly for 8-12 items!)
+  // 2-column grid of illustrated tool cards with 1.5X larger icons & detailed specs
   const cols = 2;
   const rows = Math.ceil(tools.length / cols);
-  const padX = 28;
-  const startY = 128;
-  const gapX = 18;
-  const gapY = 10;
-  const cardW = (1024 - padX * 2 - gapX) / cols;
-  const cardH = Math.min(118, (768 - startY - 36 - gapY * (rows - 1)) / rows);
-  const iconBoxW = Math.min(100, Math.max(74, cardH * 1.05));
-  const titleSize = cardH < 96 ? 17 : 19;
-  const detailSize = cardH < 96 ? 13 : 14.5;
+  const padX = 40;
+  const startY = 190;
+  const gapX = 26;
+  const gapY = 14;
+  const cardW = (W - padX * 2 - gapX) / cols;
+  const cardH = Math.min(182, (H - startY - 56 - gapY * (rows - 1)) / rows);
+  const iconBoxW = Math.min(152, Math.max(116, cardH * 1.04));
+  const titleSize = cardH < 142 ? 27 : 31;
+  const detailSize = cardH < 142 ? 19.5 : 22;
 
   tools.forEach((tool, i) => {
     const col = i % cols;
@@ -1264,37 +1266,47 @@ export function createToolPosterTexture(
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, cardW, cardH);
     ctx.strokeStyle = '#d6d3d1';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.strokeRect(x, y, cardW, cardH);
 
     ctx.fillStyle = accentColor;
-    ctx.fillRect(x, y, 6, cardH);
+    ctx.fillRect(x, y, 10, cardH);
 
     ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(x + 12, y + 8, iconBoxW, cardH - 16);
+    ctx.fillRect(x + 18, y + 10, iconBoxW, cardH - 20);
     ctx.save();
-    ctx.translate(x + 12 + iconBoxW / 2, y + cardH / 2);
-    const iconScale = Math.min(0.92, (cardH - 20) / 72);
+    ctx.translate(x + 18 + iconBoxW / 2, y + cardH / 2);
+    const iconScale = Math.min(1.42, (cardH - 24) / 72);
     ctx.scale(iconScale, iconScale);
     drawToolIcon(ctx, tool.icon, 0, 0);
     ctx.restore();
 
-    const textX = x + 24 + iconBoxW;
+    const textX = x + 36 + iconBoxW;
+    const maxTextW = cardW - (textX - x) - 18;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#171411';
     ctx.font = `bold ${titleSize}px Arial, sans-serif`;
-    ctx.fillText(tool.name, textX, y + cardH * 0.42);
+    ctx.fillText(tool.name, textX, y + cardH * 0.34, maxTextW);
 
-    ctx.fillStyle = '#57534e';
-    ctx.font = `${detailSize}px monospace`;
-    ctx.fillText(tool.detail, textX, y + cardH * 0.72);
+    // Support multi-line rich detail text (separated by " | " or automatic word wrap)
+    ctx.fillStyle = '#44403c';
+    ctx.font = `bold ${detailSize}px monospace`;
+    const parts = tool.detail.split(' | ');
+    if (parts.length > 1) {
+      ctx.fillText(parts[0], textX, y + cardH * 0.62, maxTextW);
+      ctx.fillStyle = '#57534e';
+      ctx.font = `${detailSize - 1}px monospace`;
+      ctx.fillText(parts.slice(1).join(' · '), textX, y + cardH * 0.84, maxTextW);
+    } else {
+      ctx.fillText(tool.detail, textX, y + cardH * 0.68, maxTextW);
+    }
   });
 
   // Footer
-  ctx.fillStyle = '#78716c';
+  ctx.fillStyle = '#57534e';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 14px monospace';
-  ctx.fillText('FITTING WORKSHOP VIRTUAL LABORATORY  ·  STANDARD TOOL REFERENCE CHART', 512, 742);
+  ctx.font = 'bold 21px monospace';
+  ctx.fillText('FITTING WORKSHOP VIRTUAL LABORATORY  ·  STANDARD TOOL REFERENCE CHART', W / 2, H - 28);
 
   return finalizeTexture(canvas, true, Math.max(1, Math.min(maxAnisotropy, 16)), 1, 1);
 }
