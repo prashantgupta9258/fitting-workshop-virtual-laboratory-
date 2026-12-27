@@ -110,12 +110,8 @@ export function buildWorkshopEnvironment(
   wallBox(width, 0.045, 0.36, 0, dadoH, halfL - 0.04, materials.paintedMetalDarkSlate);
   wallBox(width, 0.14, 0.34, 0, 0.07, halfL - 0.03, materials.paintedMetalDarkSlate);
 
-  // West & East Side Walls with Perforated Concrete Jali / Lattice Windows + Frames
-  const windowZCenters = [-9.5, -3.2, 3.2, 9.5];
+  // West & East Side Walls — Solid Industrial Walls (windows removed for large readable tool posters!)
   const pillarZs = [-14, -6.35, 0, 6.35, 14];
-  const winW = 5.05;
-  const winH = 2.05;
-  const winY = dadoH + winH / 2;
 
   for (const sideX of [-halfW, halfW]) {
     const isWest = sideX < 0;
@@ -125,12 +121,13 @@ export function buildWorkshopEnvironment(
     wallBox(0.32, 0.14, length, sideX + inward * 0.02, 0.07, 0, materials.paintedMetalDarkSlate);
     wallBox(0.36, 0.045, length, sideX + inward * 0.04, dadoH, 0, materials.paintedMetalDarkSlate);
 
+    // Full solid upper wall replacing former window openings
     wallBox(
       0.28,
-      height - (dadoH + winH),
+      height - dadoH,
       length,
       sideX,
-      dadoH + winH + (height - (dadoH + winH)) / 2,
+      dadoH + (height - dadoH) / 2,
       0,
       materials.wallMaterial,
     );
@@ -149,10 +146,10 @@ export function buildWorkshopEnvironment(
         group.add(swBox);
 
         const conduit = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.013, 0.013, 2.25, 8)),
+          trackGeo(new THREE.CylinderGeometry(0.013, 0.013, 2.85, 8)),
           materials.paintedMetalDarkSlate,
         );
-        conduit.position.set(sideX + inward * 0.24, 2.95, pz + 0.04);
+        conduit.position.set(sideX + inward * 0.24, 3.25, pz + 0.04);
         group.add(conduit);
 
         const wire = new THREE.Mesh(
@@ -164,52 +161,14 @@ export function buildWorkshopEnvironment(
       }
     }
 
-    // Horizontal steel conduit running along upper wall
+    // Horizontal steel conduit running high above the eye-level tool posters
     const topConduit = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.016, 0.016, length - 1, 8)),
       materials.paintedMetalGrey,
     );
     topConduit.rotation.x = Math.PI / 2;
-    topConduit.position.set(sideX + inward * 0.2, dadoH + winH + 0.36, 0);
+    topConduit.position.set(sideX + inward * 0.2, height - 0.65, 0);
     group.add(topConduit);
-
-    // Perforated Concrete Jali / Lattice Windows + Mullion Frames + Sunlit Glass Backing
-    for (const wz of windowZCenters) {
-      const jaliMesh = new THREE.Mesh(
-        trackGeo(new THREE.PlaneGeometry(winW, winH)),
-        materials.jaliScreen,
-      );
-      jaliMesh.rotation.y = isWest ? Math.PI / 2 : -Math.PI / 2;
-      jaliMesh.position.set(sideX + inward * 0.04, winY, wz);
-      jaliMesh.castShadow = true;
-      group.add(jaliMesh);
-
-      const glassPane = new THREE.Mesh(
-        trackGeo(new THREE.PlaneGeometry(winW, winH)),
-        materials.glass,
-      );
-      glassPane.rotation.y = isWest ? Math.PI / 2 : -Math.PI / 2;
-      glassPane.position.set(sideX + inward * 0.01, winY, wz);
-      group.add(glassPane);
-
-      // Steel window mullions for crisp architectural silhouette
-      const mullionV = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(0.08, winH, 0.06)),
-        materials.paintedMetalDarkSlate,
-      );
-      mullionV.position.set(sideX + inward * 0.06, winY, wz);
-      group.add(mullionV);
-
-      const mullionH = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(0.08, 0.05, winW)),
-        materials.paintedMetalDarkSlate,
-      );
-      mullionH.position.set(sideX + inward * 0.06, winY + 0.25, wz);
-      group.add(mullionH);
-
-      // Window sill
-      wallBox(0.4, 0.085, winW + 0.16, sideX + inward * 0.08, dadoH + 0.025, wz, materials.concrete);
-    }
   }
 
   // 4. Steel Ceiling Rafters & Hanging Ceiling Fans
@@ -608,12 +567,14 @@ export function buildWorkshopEnvironment(
     pos: [number, number, number];
     rotY: number;
     size?: [number, number];
+    imageUrl?: string;
   }> = [
     // North wall (front of workshop)
     {
       title: 'OP 01 — WORKPIECE PREPARATION (11/11)',
       subtitle: 'ALL TOOLS · FIXTURES · WORKPIECES · DISTRACTORS',
       accent: '#b45309',
+      imageUrl: '/posters/wb01.jpg',
       tools: [
         { icon: 'vice', name: 'Bench Vice (150 mm)', detail: 'Cast iron body · Hardened knurled jaws | Clamps 100×60×8 mm MS job rigidly' },
         { icon: 'anvil', name: 'Workpiece Support', detail: 'Flat steel resting base block | Prevents benchtop dents & vibration' },
@@ -634,6 +595,7 @@ export function buildWorkshopEnvironment(
       title: 'OP 02 — MEASURING TECHNIQUES (9/9)',
       subtitle: 'ALL METROLOGY TOOLS · SPECIMEN · LOG SHEET',
       accent: '#1e3a8a',
+      imageUrl: '/posters/wb02.jpg',
       tools: [
         { icon: 'rule', name: 'Precision Steel Rule', detail: '0–300 mm · LC 0.5 mm | Align zero flush; avoid parallax' },
         { icon: 'caliper', name: 'Vernier Caliper', detail: '0–150 mm · LC 0.02 mm · +0.04 err | Lock slider before taking reading' },
@@ -653,6 +615,7 @@ export function buildWorkshopEnvironment(
       title: 'OP 03 — SURFACE MARKING (8/8)',
       subtitle: 'ALL MARKING TOOLS · PLATE · COATED SPECIMEN',
       accent: '#0f766e',
+      imageUrl: '/posters/wb03.jpg',
       tools: [
         { icon: 'plate', name: 'Surface Plate', detail: 'Precision lapped cast-iron plate | Master flat reference datum plane' },
         { icon: 'height_gauge', name: 'Vernier Height Gauge', detail: '0–300 mm · LC 0.02 mm | Scribes parallel line at 25.0 mm' },
@@ -670,6 +633,7 @@ export function buildWorkshopEnvironment(
       title: 'OP 04 — LAYOUT & PUNCHING (8/8)',
       subtitle: 'ALL LAYOUT TOOLS · ANVIL · REFERENCE BLOCK',
       accent: '#7c2d12',
+      imageUrl: '/posters/wb04.jpg',
       tools: [
         { icon: 'square', name: 'Try Square (150 mm)', detail: 'Hardened blade · Exact 90° | Scribes X=22 & X=78 mm lines' },
         { icon: 'divider', name: 'Spring Divider', detail: 'Fine bow screw adjustment | Circle R14 mm · Arc R10 mm' },
@@ -687,6 +651,7 @@ export function buildWorkshopEnvironment(
       title: 'OP 05 — FINAL INSPECTION & QA (10/10)',
       subtitle: 'ALL QA TOOLS · PAD · DRAWING · LAB-05 REPORT',
       accent: '#14532d',
+      imageUrl: '/posters/wb05.jpg',
       tools: [
         { icon: 'pad', name: 'Inspection Table Pad', detail: 'Non-scratch flat QA mat | Protects finished steel surfaces' },
         { icon: 'workpiece', name: 'Master Specimen', detail: 'Approved reference plate | Compare finish & dimensions' },
@@ -702,93 +667,152 @@ export function buildWorkshopEnvironment(
       pos: [0, 3.9, halfL - 0.22],
       rotY: Math.PI,
     },
-    // West Wall frieze posters (facing +X into the aisle above windows — 1.5X wide!)
+    // West Wall — HUGE eye-level posters replacing former windows (facing +X into the aisle!)
     {
-      title: 'FILING & PREPARATION TOOLS',
-      subtitle: 'WORKBENCH 01 · COMPLETE SPECIFICATION',
+      title: 'OP 01 — FILING & PREPARATION TOOLS',
+      subtitle: 'WORKBENCH 01 · COMPLETE SPECIFICATION CHART',
       accent: '#b45309',
+      imageUrl: '/posters/wb01.jpg',
       tools: [
-        { icon: 'vice', name: 'Bench Vice', detail: '150 mm jaws · Cast iron | Rigidly secures MS workpiece' },
-        { icon: 'file', name: 'Flat Bastard File', detail: '250 mm · Rough double-cut | Fast burr & scale removal' },
-        { icon: 'file', name: 'Flat Smooth File', detail: '250 mm · Fine double-cut | Smooth finishing strokes' },
-        { icon: 'brush', name: 'Steel Wire Brush', detail: 'Stiff steel bristle rows | Cleans rust & loose filings' },
-        { icon: 'cloth', name: 'Cleaning Cloth', detail: 'Dry cotton workshop rag | Wipes oil & dust residue' },
-        { icon: 'workpiece', name: 'MS Workpiece', detail: '100×60×8 mm IS 2062 E250 | Main practical job blank' },
+        { icon: 'vice', name: 'Bench Vice (150 mm)', detail: 'Cast iron body · Knurled jaws | Clamps 100×60×8 mm MS job rigidly' },
+        { icon: 'file', name: 'Flat Bastard File', detail: '250 mm · Rough double-cut | Fast burr & scale removal stroke' },
+        { icon: 'file', name: 'Flat Smooth File', detail: '250 mm · Fine double-cut | Produces smooth flat datum edge' },
+        { icon: 'brush', name: 'Steel Wire Brush', detail: 'Stiff steel bristle rows | Cleans rust, oil & loose filings' },
+        { icon: 'cloth', name: 'Cleaning Cloth', detail: 'Dry lint-free cotton rag | Wipes oil, filings & dust dry' },
+        { icon: 'workpiece', name: 'MS Workpiece', detail: '100×60×8 mm · IS 2062 E250 | Main job carried across OP 01–05' },
       ],
-      pos: [-halfW + 0.22, 4.55, 6.35],
+      pos: [-halfW + 0.22, 2.98, 9.5],
       rotY: Math.PI / 2,
-      size: [2.78, 1.52],
+      size: [4.25, 2.55],
     },
     {
-      title: 'SURFACE MARKING TOOLS',
-      subtitle: 'WORKBENCH 03 · COMPLETE SPECIFICATION',
+      title: 'WORKSHOP HALL & SAFETY EQUIPMENT',
+      subtitle: 'MACHINES · STORAGE · SAFETY · SEATING',
+      accent: '#44403c',
+      imageUrl: '/posters/equipment.jpg',
+      tools: [
+        { icon: 'vice', name: 'Storage Drawers (×5)', detail: 'Slideable steel under-bench drawers' },
+        { icon: 'punch', name: 'Pillar Drill Press', detail: 'NE corner green industrial drill' },
+        { icon: 'anvil', name: 'Bench Grinder', detail: 'East wall double-wheel grinder' },
+        { icon: 'plate', name: 'Tool Cabinet', detail: 'NW maroon double-door cabinet' },
+        { icon: 'dye', name: 'Fire Extinguisher', detail: 'SE entrance pillar safety unit' },
+        { icon: 'pad', name: 'Floor Mats (×5)', detail: 'Anti-fatigue yellow-trim mats' },
+      ],
+      pos: [-halfW + 0.22, 2.98, 3.2],
+      rotY: Math.PI / 2,
+      size: [4.25, 2.55],
+    },
+    {
+      title: 'OP 03 — SURFACE MARKING TOOLS',
+      subtitle: 'WORKBENCH 03 · COMPLETE SPECIFICATION CHART',
       accent: '#0f766e',
+      imageUrl: '/posters/wb03.jpg',
       tools: [
-        { icon: 'plate', name: 'Surface Plate', detail: 'Cast-iron lapped datum | Must be wiped clean first' },
-        { icon: 'height_gauge', name: 'Vernier Height Gauge', detail: 'LC 0.02 mm · Rigid column | Scribes 25.0 mm parallel line' },
-        { icon: 'surface_gauge', name: 'Surface Gauge', detail: 'Heavy base · Pivot arm | Scribes 45.0 mm parallel line' },
+        { icon: 'plate', name: 'Surface Plate', detail: 'Precision lapped cast-iron | Master flat reference datum plane' },
+        { icon: 'height_gauge', name: 'Vernier Height Gauge', detail: '0–300 mm · LC 0.02 mm | Scribes parallel line at 25.0 mm' },
+        { icon: 'surface_gauge', name: 'Surface Gauge', detail: 'Weighted base · Pivot arm | Transfers parallel line at 45.0 mm' },
         { icon: 'dye', name: 'Prussian Blue Dye', detail: 'Uniform matte blue coat | High contrast for scribed lines' },
-        { icon: 'scriber', name: "Engineer's Scriber", detail: '90° hooked steel tip | Draws baseline at 8.0 mm' },
-        { icon: 'rule', name: 'Steel Rule (300 mm)', detail: 'LC 0.5 mm · Straightedge | Datum & edge verification' },
+        { icon: 'scriber', name: "Engineer's Scriber", detail: '90° hooked hardened tip | Draws baseline clearly at 8.0 mm' },
+        { icon: 'rule', name: 'Steel Rule (300 mm)', detail: 'LC 0.5 mm · Straightedge | Datum confirmation & edge guide' },
       ],
-      pos: [-halfW + 0.22, 4.55, 0.0],
+      pos: [-halfW + 0.22, 2.98, -3.2],
       rotY: Math.PI / 2,
-      size: [2.78, 1.52],
+      size: [4.25, 2.55],
     },
     {
-      title: 'INSPECTION & QA TOOLS',
-      subtitle: 'WORKBENCH 05 · COMPLETE SPECIFICATION',
+      title: 'OP 05 — INSPECTION & QA TOOLS',
+      subtitle: 'WORKBENCH 05 · COMPLETE SPECIFICATION CHART',
       accent: '#14532d',
+      imageUrl: '/posters/wb05.jpg',
       tools: [
-        { icon: 'pad', name: 'Inspection Pad', detail: 'Soft protective QA base | Zero surface scratches' },
-        { icon: 'caliper', name: 'Vernier Caliper', detail: 'LC 0.02 mm · Outer jaws | Verifies 100×60×8 mm job' },
-        { icon: 'outside_caliper', name: 'Outside Caliper', detail: 'Bow-leg transfer gauge | Quick fit comparison' },
+        { icon: 'pad', name: 'Inspection Table Pad', detail: 'Non-scratch flat QA mat | Protects finished steel surfaces' },
+        { icon: 'caliper', name: 'Vernier Caliper', detail: 'LC 0.02 mm · Outer jaws | Verifies 100×60×8 mm tolerance' },
+        { icon: 'outside_caliper', name: 'Outside Caliper', detail: 'Firm-joint curved steel legs | Comparative fit comparison' },
         { icon: 'square', name: 'Try Square', detail: 'Exact 90° master edge | Checks squareness tolerance' },
-        { icon: 'protractor', name: 'Protractor', detail: '0–180° engraved scale | Checks 45° diagonal angle' },
-        { icon: 'loupe', name: 'Magnifying Glass', detail: '3.5× optical inspection | Inspects lines & punch dents' },
+        { icon: 'protractor', name: 'Inspection Protractor', detail: '0–180° engraved scale | Checks 45° diagonal angle' },
+        { icon: 'loupe', name: 'Magnifying Glass (3.5×)', detail: 'Optical glass · Stainless rim | Inspects C1–C3 craters & lines' },
       ],
-      pos: [-halfW + 0.22, 4.55, -6.35],
+      pos: [-halfW + 0.22, 2.98, -9.5],
       rotY: Math.PI / 2,
-      size: [2.78, 1.52],
+      size: [4.25, 2.55],
     },
-    // East Wall frieze posters (facing -X into the aisle above windows — 1.5X wide!)
+    // East Wall — HUGE eye-level posters replacing former windows (facing -X into the aisle!)
     {
-      title: 'PRECISION MEASURING TOOLS',
-      subtitle: 'WORKBENCH 02 · COMPLETE SPECIFICATION',
+      title: 'OP 02 — PRECISION MEASURING TOOLS',
+      subtitle: 'WORKBENCH 02 · COMPLETE SPECIFICATION CHART',
       accent: '#1e3a8a',
+      imageUrl: '/posters/wb02.jpg',
       tools: [
-        { icon: 'rule', name: 'Steel Rule', detail: '0–300 mm · LC 0.5 mm | Linear reading · Zero flush' },
+        { icon: 'rule', name: 'Precision Steel Rule', detail: '0–300 mm · LC 0.5 mm | Align zero flush; avoid parallax' },
         { icon: 'caliper', name: 'Vernier Caliper', detail: '0–150 mm · LC 0.02 mm | +0.04 mm zero error check' },
         { icon: 'micrometer', name: 'Outside Micrometer', detail: '0–25 mm · LC 0.01 mm | Use ratchet stop · 8.00 mm' },
-        { icon: 'inside', name: 'Inside Bore Gauge', detail: 'Internal expansion tips | Slot width 28.4 mm' },
-        { icon: 'depth', name: 'Depth Micrometer', detail: 'Bridge base · LC 0.01 mm | Pocket depth 14.6 mm' },
-        { icon: 'document', name: 'LAB-02 Log Sheet', detail: 'Metrology data record | Store observed & final values' },
+        { icon: 'inside', name: 'Inside Bore Gauge', detail: 'Expanding legs · Internal | Measures slot width 28.4 mm' },
+        { icon: 'depth', name: 'Depth Micrometer', detail: '0–100 mm · LC 0.01 mm | Measures pocket depth 14.6 mm' },
+        { icon: 'document', name: 'LAB-02 Log Sheet', detail: 'Formal metrology record | Store observed & corrected values' },
       ],
-      pos: [halfW - 0.22, 4.55, 3.2],
+      pos: [halfW - 0.22, 2.98, 9.5],
       rotY: -Math.PI / 2,
-      size: [2.78, 1.52],
+      size: [4.25, 2.55],
     },
     {
-      title: 'LAYOUT & PUNCHING TOOLS',
-      subtitle: 'WORKBENCH 04 · COMPLETE SPECIFICATION',
-      accent: '#7c2d12',
+      title: 'OP 02 — SPECIMENS & CALIBRATION',
+      subtitle: 'WORKBENCH 02 · METROLOGY BASES & TEST BLOCKS',
+      accent: '#1d4ed8',
+      imageUrl: '/posters/wb02.jpg',
       tools: [
-        { icon: 'square', name: 'Try Square', detail: '90° precision stock | Scribes X=22 & X=78 mm' },
-        { icon: 'divider', name: 'Spring Divider', detail: 'Bow-screw needle legs | Circle R14 & Arc R10 mm' },
-        { icon: 'protractor', name: 'Bevel Protractor', detail: '360° dial · Lock screw | Sets exact 45° bevel line' },
-        { icon: 'punch', name: 'Centre Punch (90°)', detail: 'Hold strictly ≤5° vertical | Marks C1, C2, C3 centres' },
-        { icon: 'hammer', name: 'Ball-Peen Hammer', detail: '250 g forged steel head | Controlled crisp strike' },
-        { icon: 'anvil', name: 'Anvil Support Block', detail: 'Solid cast-iron base | Rigid shock absorption' },
+        { icon: 'anvil', name: 'Support Block', detail: 'Ground flat steel base | Keeps job steady during measuring' },
+        { icon: 'workpiece', name: 'Slotted Specimen', detail: '80×52×24 mm test block | Slot 28.4 mm · Pocket 14.6 mm' },
+        { icon: 'workpiece', name: 'Ref Steel Block', detail: 'Calibration check block | Cross-check instrument zero error' },
+        { icon: 'document', name: 'Recording Sheet', detail: 'LAB-02 observation table | Check tolerance & zero correction' },
       ],
-      pos: [halfW - 0.22, 4.55, -3.2],
+      pos: [halfW - 0.22, 2.98, 3.2],
       rotY: -Math.PI / 2,
-      size: [2.78, 1.52],
+      size: [4.25, 2.55],
+    },
+    {
+      title: 'OP 04 — LAYOUT & ANGLE TOOLS',
+      subtitle: 'WORKBENCH 04 · COMPLETE SPECIFICATION CHART',
+      accent: '#7c2d12',
+      imageUrl: '/posters/wb04.jpg',
+      tools: [
+        { icon: 'square', name: 'Try Square (150 mm)', detail: 'Hardened blade · Exact 90° | Scribes X=22 & X=78 mm lines' },
+        { icon: 'divider', name: 'Spring Divider', detail: 'Bow-screw needle legs | Circle R14 mm · Arc R10 mm' },
+        { icon: 'protractor', name: 'Bevel Protractor', detail: '360° dial · Lock screw | Sets & scribes 45° bevel line' },
+        { icon: 'scriber', name: 'Scriber', detail: 'Hardened needle tip | Draws crisp single-pass lines' },
+        { icon: 'workpiece', name: 'Ref Layout Block', detail: 'Completed layout sample | Verify geometry before punching' },
+      ],
+      pos: [halfW - 0.22, 2.98, -3.2],
+      rotY: -Math.PI / 2,
+      size: [4.25, 2.55],
+    },
+    {
+      title: 'OP 04 — CENTRE PUNCHING & ANVIL',
+      subtitle: 'WORKBENCH 04 · STRIKING & SUPPORT TOOLS',
+      accent: '#9a3412',
+      imageUrl: '/posters/wb04.jpg',
+      tools: [
+        { icon: 'punch', name: 'Centre Punch (90°)', detail: 'Hex knurled shank · ≤5° tilt | Creates C1, C2, C3 guide marks' },
+        { icon: 'hammer', name: 'Ball-Peen Hammer', detail: '250 g forged head · Hickory | One controlled crisp blow/point' },
+        { icon: 'anvil', name: 'Horn Anvil Block', detail: 'Heavy cast-iron rigid base | Absorbs punch shock cleanly' },
+        { icon: 'document', name: 'Technical Drawing', detail: 'DWG-01 master blueprint | All nominal specs & tolerances' },
+        { icon: 'document', name: 'LAB-05 QA Report', detail: 'Final inspection form | PASS/FAIL audit & sign-off' },
+      ],
+      pos: [halfW - 0.22, 2.98, -9.5],
+      rotY: -Math.PI / 2,
+      size: [4.25, 2.55],
     },
   ];
 
   for (const tp of toolPosters) {
     const [pw, ph] = tp.size ?? [3.52, 2.64];
-    const tex = createToolPosterTexture(tp.title, tp.subtitle, tp.accent, tp.tools, maxAnisotropy);
+    const tex = createToolPosterTexture(
+      tp.title,
+      tp.subtitle,
+      tp.accent,
+      tp.tools,
+      maxAnisotropy,
+      tp.imageUrl,
+    );
     extraTextures.push(tex);
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
