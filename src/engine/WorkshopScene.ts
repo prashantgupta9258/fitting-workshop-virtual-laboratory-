@@ -1,8 +1,4 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { WorkpieceEdgeId } from '../config/operation01Config';
 import {
   MeasurementFeatureId,
@@ -100,8 +96,6 @@ export class WorkshopScene {
   private fpsEl: HTMLDivElement | null = null;
   private fpsAccumSec = 0;
   private fpsFrames = 0;
-  private composer: EffectComposer | null = null;
-  private usePostFx = false;
   private smoothFocusTarget: {
     pos: { x: number; z: number };
     yaw: number;
@@ -141,12 +135,14 @@ export class WorkshopScene {
     this.renderer.setPixelRatio(
       this.isSoftwareGl
         ? 1
-        : Math.min(window.devicePixelRatio || 1, isTouch ? 1.25 : 1.5),
+        : Math.min(window.devicePixelRatio || 1, isTouch ? 1.0 : 1.1),
     );
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type =
-      !this.isSoftwareGl && !isTouch ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Static workshop sun/walls: bake shadow map once instead of re-rendering every frame!
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
 
     const canvas = this.renderer.domElement;
     canvas.style.display = 'block';
@@ -165,7 +161,7 @@ export class WorkshopScene {
 
     this.scene = new THREE.Scene();
 
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(), 4);
     this.textures = createProceduralTextures(maxAniso);
     this.materials = createMaterialLibrary(this.textures, this.isSoftwareGl);
     this.lighting = setupWorkshopLighting(this.scene, this.renderer, this.isSoftwareGl, this.textures);
@@ -247,53 +243,8 @@ export class WorkshopScene {
     this.unsubOp05Instructor = this.workpieceManager.op05.subscribe(syncInstructorOnly);
     this.syncInstructor();
 
-    // Planar reflection & bloom removed per user request to eliminate light reflection repetition.
-
-    // Color Grading via EffectComposer (desktop GPU only for 150+ FPS on mobile!)
-    this.usePostFx = !this.isSoftwareGl && !isTouch;
-    if (this.usePostFx) {
-      const composer = new EffectComposer(this.renderer);
-      composer.addPass(new RenderPass(this.scene, this.cameraController.camera));
-
-      const colorGradeShader = {
-        uniforms: {
-          tDiffuse: { value: null },
-          uWarmth: { value: 0.035 },
-          uContrast: { value: 1.05 },
-          uVignette: { value: 0.22 },
-        },
-        vertexShader: `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: `
-          uniform sampler2D tDiffuse;
-          uniform float uWarmth;
-          uniform float uContrast;
-          uniform float uVignette;
-          varying vec2 vUv;
-          void main() {
-            vec4 tex = texture2D(tDiffuse, vUv);
-            vec3 c = tex.rgb;
-            // Subtle warm golden-hour highlight & cool charcoal shadow contrast
-            c = (c - 0.5) * uContrast + 0.5;
-            c.r += uWarmth * (c.r * 0.8 + 0.2);
-            c.b -= uWarmth * 0.45 * (1.0 - c.b);
-            // Gentle cinematic vignette
-            vec2 d = vUv - 0.5;
-            float vig = 1.0 - dot(d, d) * uVignette;
-            c *= clamp(vig, 0.72, 1.0);
-            gl_FragColor = vec4(max(c, vec3(0.0)), tex.a);
-          }
-        `,
-      };
-      composer.addPass(new ShaderPass(colorGradeShader));
-      composer.addPass(new OutputPass());
-      this.composer = composer;
-    }
+    // Direct single-pass ACESFilmic WebGL rendering (no EffectComposer overhead) for peak 150+ FPS!
+    this.renderer.shadowMap.needsUpdate = true;
 
     this.resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -301,7 +252,6 @@ export class WorkshopScene {
         const h = Math.max(entry.contentRect.height, 1);
         this.cameraController.setAspect(w / h);
         this.renderer.setSize(w, h);
-        this.composer?.setSize(w, h);
       }
     });
     this.resizeObserver.observe(this.container);
@@ -1108,11 +1058,7 @@ export class WorkshopScene {
 
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, fullW, fullH);
-    if (this.composer && !this.multiCamEnabled && this.simState.getMode() === 'playing') {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.cameraController.camera);
-    }
+    this.renderer.render(this.scene, this.cameraController.camera);
 
     if (!this.multiCamEnabled || this.simState.getMode() !== 'playing') return;
 
@@ -1244,7 +1190,6 @@ export class WorkshopScene {
     this.unsubOp05Instructor();
     this.visualGuidance.dispose();
     this.particles.dispose();
-    this.composer?.dispose();
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
     this.resizeObserver.disconnect();

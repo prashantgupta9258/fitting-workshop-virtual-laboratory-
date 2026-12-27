@@ -129,7 +129,7 @@ export function setupWorkshopLighting(
   sunLight.castShadow = !isSoftwareGl;
   const isTouchDevice =
     typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-  const shadowSize = isSoftwareGl || isTouchDevice ? 1024 : 1536;
+  const shadowSize = 1024;
   sunLight.shadow.mapSize.set(shadowSize, shadowSize);
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 40;

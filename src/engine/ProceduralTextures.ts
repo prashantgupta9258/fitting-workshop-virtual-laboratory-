@@ -1372,7 +1372,7 @@ function paintToolPosterCanvas(
   ctx.fillText('FITTING WORKSHOP VIRTUAL LABORATORY  ·  STANDARD TOOL REFERENCE CHART', W / 2, H - 20, W - 80);
 }
 
-/** High-resolution (1.5X) illustrated workshop tool chart poster texture for walls. */
+/** Fast high-contrast illustrated workshop tool chart poster texture for walls (identical 2X layout at lower GPU memory). */
 export function createToolPosterTexture(
   title: string,
   subtitle: string,
@@ -1381,18 +1381,26 @@ export function createToolPosterTexture(
   maxAnisotropy: number,
   imageUrl?: string,
 ): THREE.CanvasTexture {
-  const W = 1536;
-  const H = 1152;
-  const [canvas, ctx] = createCanvas(W, H);
-  paintToolPosterCanvas(ctx, W, H, title, subtitle, accentColor, tools, null);
+  const virtualW = 1536;
+  const virtualH = 1152;
+  const outW = 1024;
+  const outH = 768;
+  const [canvas, ctx] = createCanvas(outW, outH);
+  const draw = (photo: HTMLImageElement | null) => {
+    ctx.save();
+    ctx.setTransform(outW / virtualW, 0, 0, outH / virtualH, 0, 0);
+    paintToolPosterCanvas(ctx, virtualW, virtualH, title, subtitle, accentColor, tools, photo);
+    ctx.restore();
+  };
+  draw(null);
 
-  const tex = finalizeTexture(canvas, true, Math.max(1, Math.min(maxAnisotropy, 16)), 1, 1);
+  const tex = finalizeTexture(canvas, true, Math.max(1, Math.min(maxAnisotropy, 4)), 1, 1);
 
   if (imageUrl && typeof Image !== 'undefined') {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      paintToolPosterCanvas(ctx, W, H, title, subtitle, accentColor, tools, img);
+      draw(img);
       tex.needsUpdate = true;
     };
     img.src = imageUrl;
