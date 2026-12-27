@@ -194,23 +194,23 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
     <div className="fixed inset-0 z-10 pointer-events-none overflow-hidden">
       {/* Top Perimeter Clusters — clean minimal HUD leaving 3D workshop wide open */}
       <div className="flex items-start justify-between p-2.5 sm:p-4 gap-3">
-        {/* Bottom-Center: Compact Action Bar (Location & bulky task-to-do card removed) */}
+        {/* Bottom-Center: Responsive Enlarged Action Bar (contained, zero overflow) */}
         {(op01 || op02 || op03 || op04 || op05) && !snapshot.isCloseInspecting && (
           <div
             data-testid={`${activeOp}-instructor-card`}
-            className="pointer-events-auto fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-1.5 rounded border border-amber-800/50 text-amber-50 shadow-xl max-w-[calc(100vw-24px)]"
-            style={{ backgroundColor: 'rgba(19, 17, 15, 0.90)' }}
+            className="pointer-events-auto fixed bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center justify-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg border-2 border-amber-700/60 text-amber-50 shadow-2xl w-fit max-w-[calc(100vw-20px)] overflow-hidden box-border"
+            style={{ backgroundColor: 'rgba(19, 17, 15, 0.94)' }}
           >
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <div className="hidden items-center gap-1.5 min-w-0 shrink-0">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 w-full min-w-0">
+              <div className="hidden items-center gap-1.5 min-w-0">
                 {isCurrentDone ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 ) : (
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#e5a918] shrink-0" />
+                  <span className="inline-block w-2 h-2 rounded-full bg-[#e5a918] shrink-0" />
                 )}
                 <span
                   data-testid={`${activeOp}-step-badge`}
-                  className={`text-[9px] sm:text-[10px] font-mono uppercase tracking-wider font-semibold whitespace-nowrap ${
+                  className={`text-[12px] sm:text-[13px] font-mono uppercase tracking-wider font-semibold whitespace-nowrap ${
                     isCurrentDone ? 'text-emerald-300' : 'text-[#e5a918]'
                   }`}
                 >
@@ -218,8 +218,8 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
-                <div className="flex items-center rounded border border-stone-700 overflow-hidden text-[8.5px] font-mono">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 w-full min-w-0">
+                <div className="flex items-center rounded-md border border-stone-600 overflow-hidden text-[11px] sm:text-[13px] md:text-[14px] font-mono shrink-0">
                   {(['op01', 'op02', 'op03', 'op04', 'op05'] as OpKey[]).map((key, idx) => (
                     <button
                       key={key}
@@ -231,7 +231,7 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                         setSelectedOp(key);
                         onSelectOp(key);
                       }}
-                      className={`px-1.5 py-0.5 cursor-pointer whitespace-nowrap ${
+                      className={`px-2 sm:px-2.5 py-1 sm:py-1.5 cursor-pointer whitespace-nowrap ${
                         activeOp === key
                           ? 'bg-[#e5a918] text-stone-950 font-semibold'
                           : opDoneMap[key]
@@ -253,13 +253,13 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                     e.currentTarget.blur();
                     onOpenSafetyReview();
                   }}
-                  className={`px-1.5 py-0.5 rounded border text-[9px] font-mono flex items-center gap-0.5 cursor-pointer whitespace-nowrap ${
+                  className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[11px] sm:text-[13px] md:text-[14px] font-mono flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                     safetyReviewOpen
                       ? 'border-emerald-400 bg-emerald-900/80 text-emerald-100'
                       : 'border-emerald-700/80 bg-stone-900 text-emerald-300 hover:border-emerald-400'
                   }`}
                 >
-                  <ShieldCheck className="w-2.5 h-2.5 text-emerald-400" />
+                  <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
                   <span>SAFETY</span>
                 </button>
 
@@ -272,13 +272,13 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                     e.currentTarget.blur();
                     onToggleMultiCam();
                   }}
-                  className={`px-1.5 py-0.5 rounded border text-[9px] font-mono flex items-center gap-0.5 cursor-pointer whitespace-nowrap ${
+                  className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[11px] sm:text-[13px] md:text-[14px] font-mono flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                     multiCamOpen
                       ? 'border-sky-400 bg-sky-900/80 text-sky-100'
                       : 'border-sky-700/80 bg-stone-900 text-sky-300 hover:border-sky-400'
                   }`}
                 >
-                  <Camera className="w-2.5 h-2.5 text-sky-400" />
+                  <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-400" />
                   <span>3-CAM</span>
                 </button>
 
@@ -293,13 +293,13 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                     e.currentTarget.blur();
                     onToggleTaskPanel();
                   }}
-                  className={`px-1.5 py-0.5 rounded border text-[9px] font-mono flex items-center gap-0.5 cursor-pointer whitespace-nowrap ${
+                  className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[11px] sm:text-[13px] md:text-[14px] font-mono flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                     taskPanelOpen
                       ? 'border-emerald-400 bg-emerald-900/80 text-emerald-100'
                       : 'border-emerald-600/80 bg-emerald-950/70 text-emerald-200 hover:border-emerald-300'
                   }`}
                 >
-                  <Play className="w-2.5 h-2.5 text-emerald-400" />
+                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
                   <span>TASKS</span>
                 </button>
 
@@ -312,9 +312,9 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                     e.currentTarget.blur();
                     onOpenCoreOps();
                   }}
-                  className="px-1.5 py-0.5 rounded border border-sky-500/80 bg-sky-950/80 text-[9px] font-mono text-sky-200 hover:border-sky-300 flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                  className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-sky-500/80 bg-sky-950/80 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-sky-200 hover:border-sky-300 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
-                  <Wrench className="w-2.5 h-2.5 text-sky-400" />
+                  <Wrench className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-400" />
                   <span>OPS</span>
                 </button>
 
@@ -324,9 +324,9 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                     tabIndex={-1}
                     data-testid="open-lab02-btn"
                     onClick={(e) => { e.currentTarget.blur(); onOpenRecordSheet(); }}
-                    className="px-1.5 py-0.5 rounded border border-amber-700/70 bg-stone-900 text-[9px] font-mono text-amber-200 hover:border-amber-400 flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                    className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-amber-700/70 bg-stone-900 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-amber-200 hover:border-amber-400 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
-                    <ClipboardList className="w-2.5 h-2.5 text-[#e5a918]" />
+                    <ClipboardList className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e5a918]" />
                     <span>LAB-02</span>
                   </button>
                 )}
@@ -338,9 +338,9 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                       tabIndex={-1}
                       data-testid="open-marking-btn"
                       onClick={(e) => { e.currentTarget.blur(); onOpenMarking(); }}
-                      className="px-1.5 py-0.5 rounded border border-amber-500/80 bg-amber-950/70 text-[9px] font-mono text-amber-200 flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-amber-500/80 bg-amber-950/70 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
-                      <PenTool className="w-2.5 h-2.5 text-[#e5a918]" />
+                      <PenTool className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e5a918]" />
                       <span>MARK</span>
                     </button>
                     <button
@@ -348,7 +348,7 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                       tabIndex={-1}
                       data-testid="open-dwg03-btn"
                       onClick={(e) => { e.currentTarget.blur(); onOpenOp03Report(); }}
-                      className="px-1.5 py-0.5 rounded border border-stone-700 bg-stone-900 text-[9px] font-mono text-stone-200 cursor-pointer whitespace-nowrap"
+                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-stone-700 bg-stone-900 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-stone-200 cursor-pointer whitespace-nowrap"
                     >
                       DWG-03
                     </button>
@@ -362,9 +362,9 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                       tabIndex={-1}
                       data-testid="open-layout-btn"
                       onClick={(e) => { e.currentTarget.blur(); onOpenLayout(); }}
-                      className="px-1.5 py-0.5 rounded border border-amber-500/80 bg-amber-950/70 text-[9px] font-mono text-amber-200 flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-amber-500/80 bg-amber-950/70 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
-                      <Compass className="w-2.5 h-2.5 text-[#e5a918]" />
+                      <Compass className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e5a918]" />
                       <span>LAYOUT</span>
                     </button>
                     <button
@@ -372,7 +372,7 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                       tabIndex={-1}
                       data-testid="open-dwg04-btn"
                       onClick={(e) => { e.currentTarget.blur(); onOpenOp04Report(); }}
-                      className="px-1.5 py-0.5 rounded border border-stone-700 bg-stone-900 text-[9px] font-mono text-stone-200 cursor-pointer whitespace-nowrap"
+                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-stone-700 bg-stone-900 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-stone-200 cursor-pointer whitespace-nowrap"
                     >
                       DWG-04
                     </button>
@@ -386,9 +386,9 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                       tabIndex={-1}
                       data-testid="open-inspection-btn"
                       onClick={(e) => { e.currentTarget.blur(); onOpenInspection(); }}
-                      className="px-1.5 py-0.5 rounded border border-amber-500/80 bg-amber-950/70 text-[9px] font-mono text-amber-200 flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-amber-500/80 bg-amber-950/70 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
-                      <Search className="w-2.5 h-2.5 text-[#e5a918]" />
+                      <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e5a918]" />
                       <span>INSPECT</span>
                     </button>
                     <button
@@ -396,13 +396,13 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                       tabIndex={-1}
                       data-testid="hud-zoom-cam-btn"
                       onClick={(e) => { e.currentTarget.blur(); onToggleInspectionCamera(); }}
-                      className={`px-1.5 py-0.5 rounded border text-[9px] font-mono flex items-center gap-0.5 cursor-pointer whitespace-nowrap ${
+                      className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[11px] sm:text-[13px] md:text-[14px] font-mono flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                         op05.inspectionCameraActive
                           ? 'border-sky-400 bg-sky-950 text-sky-200'
                           : 'border-stone-700 bg-stone-900 text-stone-300'
                       }`}
                     >
-                      <Camera className="w-2.5 h-2.5" />
+                      <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       <span>{op05.inspectionCameraActive ? `${op05.inspectionCameraZoom.toFixed(1)}×` : 'CAM'}</span>
                     </button>
                     <button
@@ -410,9 +410,9 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                       tabIndex={-1}
                       data-testid="open-lab05-btn"
                       onClick={(e) => { e.currentTarget.blur(); onOpenFinalReport(); }}
-                      className="px-1.5 py-0.5 rounded border border-emerald-500/80 bg-emerald-950/70 text-[9px] font-mono text-emerald-200 flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-emerald-500/80 bg-emerald-950/70 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-emerald-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
-                      <ClipboardCheck className="w-2.5 h-2.5 text-emerald-400" />
+                      <ClipboardCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
                       <span>LAB-05</span>
                     </button>
                   </>
@@ -427,9 +427,9 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                     e.currentTarget.blur();
                     handleResetActive();
                   }}
-                  className="p-0.5 text-stone-400 hover:text-amber-300 cursor-pointer shrink-0"
+                  className="p-1 text-stone-400 hover:text-amber-300 cursor-pointer shrink-0"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
               </div>
             </div>
@@ -443,7 +443,7 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
 
             {/* Op 02 compact step progress */}
             {showingOp02 && op02 && (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[9px] font-mono tabular-nums">
+              <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] sm:text-[13px] font-mono tabular-nums">
                 <span className={op02.transferredToWb02 ? 'text-emerald-300' : 'text-stone-400'}>
                   {op02.transferredToWb02 ? '✓' : '○'} WB-02
                 </span>
@@ -767,8 +767,8 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
         </div>
       )}
 
-      {/* Contextual Interaction Indicator */}
-      {prompt && !snapshot.isCloseInspecting && (
+      {/* Contextual Interaction Indicator (hidden for workbench zones per user request) */}
+      {prompt && prompt.category !== 'workbench' && !snapshot.isCloseInspecting && (
         <div
           data-testid="interaction-prompt"
           className="fixed left-1/2 top-[56%] -translate-x-1/2 px-3 py-1.5 rounded border border-[#e5a918]/80 text-center max-w-[78vw] sm:max-w-md"
@@ -813,8 +813,8 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
       {snapshot.heldObjectName && (
         <div
           data-testid="held-tool-bar"
-          className={`fixed ${
-            isMobile ? 'top-[102px] left-1/2 -translate-x-1/2' : 'bottom-3 left-1/2 -translate-x-1/2'
+          className={`fixed z-20 ${
+            isMobile ? 'top-[102px] left-1/2 -translate-x-1/2' : 'bottom-[104px] left-1/2 -translate-x-1/2'
           } px-3 py-1.5 rounded border border-emerald-500/70 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[10px] sm:text-[11px] font-mono text-emerald-100 max-w-[92vw] sm:max-w-2xl`}
           style={{ backgroundColor: 'rgba(19, 17, 15, 0.92)' }}
         >
@@ -918,21 +918,21 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
           data-testid="inspection-camera-overlay"
           className="fixed inset-0 pointer-events-none"
         >
-          <div className="fixed bottom-14 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded border border-sky-400/70 text-[10px] font-mono text-sky-200 tracking-wider" style={{ backgroundColor: 'rgba(10, 20, 32, 0.85)' }}>
+          <div className="fixed bottom-[112px] left-1/2 -translate-x-1/2 px-2.5 py-1 rounded border border-sky-400/70 text-[10px] font-mono text-sky-200 tracking-wider" style={{ backgroundColor: 'rgba(10, 20, 32, 0.85)' }}>
             INSPECTION CAMERA · {op05.inspectionCameraZoom.toFixed(1)}× OPTICAL ZOOM · PRESS Z TO EXIT
           </div>
           <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 rounded-full border border-sky-400/45" />
         </div>
       )}
 
-      {/* Inspected Object Card (positioned cleanly clear of Location & Joystick on mobile landscape) */}
-      {snapshot.inspectedDetail && (
+      {/* Inspected Object Card (hidden for workbench zones per user request) */}
+      {snapshot.inspectedDetail && snapshot.inspectedDetail.metadata.category !== 'workbench' && (
         <div
           data-testid="inspection-detail-card"
-          className={`fixed ${
+          className={`fixed z-20 ${
             isMobile
               ? 'top-[96px] left-2 w-[252px] max-h-[172px] overflow-y-auto p-2.5'
-              : 'bottom-4 left-4 max-w-sm p-4'
+              : 'bottom-[104px] left-4 max-w-sm p-4'
           } rounded border border-amber-700/60 text-amber-50 pointer-events-auto`}
           style={{ backgroundColor: 'rgba(19, 17, 15, 0.94)' }}
         >
@@ -973,7 +973,7 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
       {/* Desktop Pointer Hint */}
       {snapshot.platform === 'desktop' && !snapshot.pointerLocked && !prompt && !snapshot.heldObjectName && !taskPanelOpen && (
         <div
-          className="fixed bottom-4 right-5 px-3 py-1.5 rounded border border-amber-900/50 text-[11px] font-mono text-stone-300"
+          className="fixed bottom-[104px] right-4 z-10 px-3 py-1.5 rounded border border-amber-900/50 text-[11px] font-mono text-stone-300"
           style={{ backgroundColor: 'rgba(19, 17, 15, 0.82)' }}
         >
           Click viewport or drag mouse to look · WASD to walk · E to pick up/inspect
