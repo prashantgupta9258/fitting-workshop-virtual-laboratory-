@@ -160,9 +160,11 @@ export class CameraController {
     dt: number,
     isInspecting = false,
     wallPullbackM = 0,
+    hideHandMeshes = false,
   ): void {
-    // Show realistic first-person hands holding tools in active gameplay & operations.
-    this.hands.setHandMeshesVisible(true);
+    // Show realistic first-person hands during gameplay, but ALWAYS hide hand meshes during inspection
+    // so ONLY the 3D tool inside the socket is visible.
+    this.hands.setHandMeshesVisible(!(isInspecting || hideHandMeshes));
     this.hands.setVisible(true);
     this.yaw = THREE.MathUtils.damp(this.yaw, this.targetYaw, 18, dt);
     this.pitch = THREE.MathUtils.damp(this.pitch, this.targetPitch, 18, dt);

@@ -22,6 +22,9 @@ export class InputManager {
   private skipNextLockDelta = false;
   private lastDragX = 0;
   private lastDragY = 0;
+  private clickStartX = 0;
+  private clickStartY = 0;
+  private pendingClickPoint: { x: number; y: number } | null = null;
 
   // Mobile virtual controls state
   private mobileMoveX = 0;
@@ -108,6 +111,8 @@ export class InputManager {
         this.primaryHeld = true;
         this.lastDragX = e.clientX;
         this.lastDragY = e.clientY;
+        this.clickStartX = e.clientX;
+        this.clickStartY = e.clientY;
         this.primaryTriggered = true;
 
         if (
@@ -132,6 +137,15 @@ export class InputManager {
 
     const onMouseUp = (e: MouseEvent) => {
       if (e.button === 0) {
+        const moved = Math.hypot(e.clientX - this.clickStartX, e.clientY - this.clickStartY);
+        if (
+          this.isPlayingCheck() &&
+          moved < 7 &&
+          document.pointerLockElement !== this.canvas &&
+          e.target === this.canvas
+        ) {
+          this.pendingClickPoint = { x: e.clientX, y: e.clientY };
+        }
         this.isDraggingLook = false;
         this.primaryHeld = false;
       }
@@ -341,6 +355,12 @@ export class InputManager {
     const v = this.secondaryTriggered;
     this.secondaryTriggered = false;
     return v;
+  }
+
+  public consumeClickPoint(): { x: number; y: number } | null {
+    const pt = this.pendingClickPoint;
+    this.pendingClickPoint = null;
+    return pt;
   }
 
   public isPointerLocked(): boolean {

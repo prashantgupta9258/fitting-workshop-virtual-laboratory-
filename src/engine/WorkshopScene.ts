@@ -415,9 +415,11 @@ export class WorkshopScene {
 
     // Active First-Person Playing Mode
     const settings = this.simState.getSettings();
-    const isInspecting = this.simState.getSnapshot().isCloseInspecting;
-    // Hide hands while inspecting a tool (mounted tool remains visible).
-    this.cameraController.hands.setHandMeshesVisible(!isInspecting);
+    const playSnap = this.simState.getSnapshot();
+    const isInspecting = playSnap.isCloseInspecting;
+    // Hide hands only while actively in 3D tool close-inspection; restore immediately upon exiting.
+    const hideHandsForInspect = isInspecting || Boolean(playSnap.inspectingObjectId);
+    this.cameraController.hands.setHandMeshesVisible(!hideHandsForInspect);
     const { dx, dy } = this.inputManager.consumeLookDelta();
     const isWorkingTool = autoControlling
       ? false
@@ -525,6 +527,7 @@ export class WorkshopScene {
       dt,
       isInspecting,
       this.interactionManager.getWallPullbackM(),
+      hideHandsForInspect,
     );
 
     if (!autoControlling) {
@@ -585,6 +588,14 @@ export class WorkshopScene {
     }
     if (this.inputManager.consumePrimary() && !autoControlling) {
       this.interactionManager.handlePrimary();
+    }
+    const clickPt = this.inputManager.consumeClickPoint();
+    if (clickPt && !autoControlling) {
+      this.interactionManager.handleScreenClickPickup(
+        clickPt.x,
+        clickPt.y,
+        this.renderer.domElement.getBoundingClientRect(),
+      );
     }
     if (this.inputManager.consumeSecondary() && !autoControlling) {
       this.interactionManager.handleSecondary();

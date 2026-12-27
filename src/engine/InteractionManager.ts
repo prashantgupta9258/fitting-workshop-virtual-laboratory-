@@ -75,6 +75,7 @@ function isDistractorBlank(id: string | null): string | null {
 
 export class InteractionManager {
   private raycaster = new THREE.Raycaster();
+  private lastMouseActionMs = 0;
   private currentTargetId: string | null = null;
   private currentHitPoint: THREE.Vector3 | null = null;
   private lastRaycastTime = 0;
@@ -1547,6 +1548,39 @@ export class InteractionManager {
       }
     }
 
+    // 1c. Allow mouse left-click (LMB) directly on any pickable tool/item to pick it up (same as E key)
+    if (!snap.heldObjectId && this.currentTargetId) {
+      const targetMeta = this.simState.getInteractableMetadata(this.currentTargetId);
+      if (
+        targetMeta &&
+        targetMeta.pickupEligible &&
+        !targetMeta.isBenchZone &&
+        targetMeta.id !== snap.clampedInViceId
+      ) {
+        if (this.beginAnimatedPickup(targetMeta.id)) {
+          this.lastMouseActionMs = performance.now();
+        }
+        return;
+      }
+    }
+
+    // 1d. Allow mouse left-click (LMB) on a bench surface while holding a tool to put it down
+    if (snap.heldObjectId && this.currentTargetId) {
+      const now = performance.now();
+      const targetMeta = this.simState.getInteractableMetadata(this.currentTargetId);
+      if (
+        targetMeta &&
+        targetMeta.isBenchZone &&
+        targetMeta.placementEligible &&
+        now - this.lastMouseActionMs > 220
+      ) {
+        if (this.tryPlaceHeldOnTarget(targetMeta.id)) {
+          this.lastMouseActionMs = now;
+        }
+        return;
+      }
+    }
+
     // 2. If holding a mechanical tool (Vernier, Micrometer, Divider, Protractor, Surface Gauge, Marking Dye)
     if (snap.heldObjectId) {
       const heldInst = mapObjectIdToInstrument(snap.heldObjectId);
@@ -1611,6 +1645,73 @@ export class InteractionManager {
         if (detail) this.audioManager.playInspectClick();
       }
     }
+  }
+
+  /**
+   * Free-cursor mouse click toggle (infinite pick up & put down):
+   * - When empty-handed: raycasts through clicked coordinates to pick up any tool/item (or operate fixture).
+   * - When holding a tool: places it onto the clicked bench/fixture, or returns it to its home spot.
+   * Uses a short debounce guard so a single click never picks up and immediately puts back down.
+   */
+  public handleScreenClickPickup(clientX: number, clientY: number, rect: DOMRect): boolean {
+    const snap = this.simState.getSnapshot();
+    if (snap.isCloseInspecting) return false;
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const now = performance.now();
+    if (now - this.lastMouseActionMs < 220) return false;
+
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+    const targets = this.objectManager.getRaycastTargets();
+    const hits = this.raycaster.intersectObjects(targets, true);
+
+    // Case A: Holding a tool -> click to place it onto clicked bench/surface, or return home
+    if (snap.heldObjectId) {
+      for (let i = 0; i < hits.length; i++) {
+        const hit = hits[i];
+        const id = this.resolveInteractableId(hit.object);
+        if (!id || id === snap.heldObjectId) continue;
+        const meta = this.simState.getInteractableMetadata(id);
+        if (!meta || !meta.available) continue;
+        if (hit.distance > meta.interactionDistance + 0.8) continue;
+        if (meta.placementEligible && meta.stationId !== 'workshop_general') {
+          this.currentHitPoint = hit.point.clone();
+          if (this.tryPlaceHeldOnTarget(id)) {
+            this.lastMouseActionMs = now;
+            return true;
+          }
+          break;
+        }
+      }
+      this.returnHeldToHome();
+      this.lastMouseActionMs = now;
+      return true;
+    }
+
+    // Case B: Empty-handed -> click directly on any tool/item to pick it up
+    for (let i = 0; i < hits.length; i++) {
+      const hit = hits[i];
+      const id = this.resolveInteractableId(hit.object);
+      if (!id) continue;
+      const meta = this.simState.getInteractableMetadata(id);
+      if (!meta || !meta.available || meta.isBenchZone) continue;
+      if (hit.distance > meta.interactionDistance + 0.6) continue;
+      if (id === snap.clampedInViceId) return false;
+      if (meta.pickupEligible) {
+        if (this.beginAnimatedPickup(id)) {
+          this.lastMouseActionMs = now;
+          return true;
+        }
+        return false;
+      }
+      if (meta.hasMechanism) {
+        this.operateMechanism(id, 0);
+        this.lastMouseActionMs = now;
+        return true;
+      }
+    }
+    return false;
   }
 
   public handleSecondary(): void {
@@ -1739,6 +1840,7 @@ export class InteractionManager {
       this.inspectOrbitPitch = 0;
       this.inspectZoomOffset = 0;
       this.hands.resetInspectOrbit();
+      this.hands.setHandMeshesVisible(false);
       this.simState.inspectTarget(snap.heldObjectId, true);
       if (snap.heldObjectId === OP01_WORKPIECE_ID) {
         const region = detectInspectionRegion(0, 0);
@@ -1793,6 +1895,7 @@ export class InteractionManager {
       this.inspectOrbitPitch = 0;
       this.inspectZoomOffset = 0;
       this.hands.resetInspectOrbit();
+      this.hands.setHandMeshesVisible(true);
       this.audioManager.playInspectClick();
     }
     return exited;
