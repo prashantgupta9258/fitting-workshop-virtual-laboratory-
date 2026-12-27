@@ -462,12 +462,39 @@ export class AutoTaskAnimator {
           rotX = 0.22;
           break;
         }
-        case 'caliper_measure':
-        case 'micrometer_measure':
+        case 'rule_check': {
+          // Matching Steel Rule tutorial (J_yufGXy1EY): place zero edge flush against workpiece,
+          // keep blade flat (zero parallax tilt), glide gently along edge to align measurement.
+          const align = easeInOut(Math.min(1, ev.phaseProgress / 0.45));
+          this._tmpPos.x += THREE.MathUtils.lerp(-0.04, 0, align);
+          this._tmpPos.z += Math.sin(t * 1.4) * 0.006;
+          this._tmpPos.y += 0.004;
+          rotX = 0;
+          rotZ = 0;
+          rotY = 0;
+          break;
+        }
+        case 'caliper_measure': {
+          // Smoothly seat fixed jaw against datum edge, slide movable jaw cleanly to contact, then lock.
+          const seat = easeInOut(Math.min(1, ev.phaseProgress / 0.35));
+          this._tmpPos.x += THREE.MathUtils.lerp(-0.032, 0, seat);
+          this._tmpPos.y += 0.012 + Math.sin(t * 1.4) * 0.003;
+          rotY = Math.sin(t * 0.9) * 0.04;
+          break;
+        }
+        case 'micrometer_measure': {
+          // Matching Micrometer tutorial (Q6rCzJOF6cE): hold C-frame steady on workpiece edge,
+          // rotate thimble/spindle to contact, subtle 3-click ratchet stop vibration before locking.
+          const isRatchet = ev.phaseProgress >= 0.7 && ev.phaseProgress <= 0.88;
+          this._tmpPos.y += 0.011;
+          rotZ = isRatchet ? Math.sin(t * 32) * 0.025 : Math.sin(t * 1.6) * 0.01;
+          rotX = isRatchet ? Math.cos(t * 32) * 0.012 : 0;
+          break;
+        }
         case 'inside_measure':
         case 'depth_measure': {
-          this._tmpPos.y += 0.022 + Math.sin(t * 2.0) * 0.006;
-          rotY = Math.sin(t * 1.1) * 0.14;
+          this._tmpPos.y += 0.016 + Math.sin(t * 1.8) * 0.005;
+          rotY = Math.sin(t * 1.0) * 0.08;
           break;
         }
         default: {

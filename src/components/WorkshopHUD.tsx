@@ -70,6 +70,8 @@ interface WorkshopHUDProps {
   taskPanelOpen: boolean;
   onOpenSafetyReview: () => void;
   safetyReviewOpen: boolean;
+  onToggleMultiCam: () => void;
+  multiCamOpen: boolean;
   onSelectOp: (opId: 'op01' | 'op02' | 'op03' | 'op04' | 'op05') => void;
 }
 
@@ -113,6 +115,8 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
   taskPanelOpen,
   onOpenSafetyReview,
   safetyReviewOpen,
+  onToggleMultiCam,
+  multiCamOpen,
   onSelectOp,
 }) => {
   type OpKey = 'op01' | 'op02' | 'op03' | 'op04' | 'op05';
@@ -313,6 +317,25 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                 >
                   <ShieldCheck className="w-2.5 h-2.5 text-emerald-400" />
                   <span>SAFETY</span>
+                </button>
+
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="toggle-multi-cam-btn"
+                  title="Toggle 3 Synchronized Views: TOP / FRONT / SIDE (C)"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onToggleMultiCam();
+                  }}
+                  className={`px-1.5 py-0.5 rounded border text-[9px] font-mono flex items-center gap-0.5 cursor-pointer whitespace-nowrap ${
+                    multiCamOpen
+                      ? 'border-sky-400 bg-sky-900/80 text-sky-100'
+                      : 'border-sky-700/80 bg-stone-900 text-sky-300 hover:border-sky-400'
+                  }`}
+                >
+                  <Camera className="w-2.5 h-2.5 text-sky-400" />
+                  <span>3-CAM</span>
                 </button>
 
                 <button

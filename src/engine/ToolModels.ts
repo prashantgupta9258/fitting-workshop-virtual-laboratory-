@@ -1,16 +1,195 @@
 import * as THREE from 'three';
 import { WorkshopMaterials } from './MaterialLibrary';
 
+/** Generates cross-hatched steel file teeth texture (coarse bastard vs fine smooth). */
+function createFileTeethTexture(coarse: boolean): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = coarse ? '#6b7075' : '#858b92';
+  ctx.fillRect(0, 0, size, size);
+
+  const step = coarse ? 9 : 4.5;
+  ctx.strokeStyle = 'rgba(22, 26, 30, 0.72)';
+  ctx.lineWidth = coarse ? 2.1 : 1.0;
+  for (let i = -size; i < size * 2; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + size * 0.62, size);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(235, 240, 245, 0.25)';
+  ctx.lineWidth = coarse ? 1.0 : 0.6;
+  for (let i = -size; i < size * 2; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i + size * 0.62, 0);
+    ctx.lineTo(i, size);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 3.5);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Generates diamond-knurled metal grip texture (micrometer thimble, scriber, punch). */
+function createKnurlTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#aeb5bc';
+  ctx.fillRect(0, 0, size, size);
+
+  const step = 8;
+  ctx.strokeStyle = 'rgba(28, 32, 36, 0.68)';
+  ctx.lineWidth = 1.4;
+  for (let i = -size; i < size * 2; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + size, size);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(i + size, 0);
+    ctx.lineTo(i, size);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Generates crisp engraved 360° degree scale dial texture for Bevel Protractor. */
+function createProtractorDialTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#d3d8de';
+  ctx.fillRect(0, 0, size, size);
+
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.strokeStyle = '#1f2937';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+  ctx.stroke();
+
+  for (let deg = 0; deg < 360; deg += 5) {
+    const rad = (deg * Math.PI) / 180;
+    const isMajor = deg % 30 === 0;
+    const isMid = deg % 10 === 0;
+    const rOuter = 114;
+    const rInner = isMajor ? 92 : isMid ? 100 : 106;
+    ctx.lineWidth = isMajor ? 2.4 : 1.1;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(rad) * rInner, cy + Math.sin(rad) * rInner);
+    ctx.lineTo(cx + Math.cos(rad) * rOuter, cy + Math.sin(rad) * rOuter);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /**
- * Procedural 3–12 part THREE.Group models for all Fitting Workshop tools.
+ * High-detail procedural THREE.Group models for all Fitting Workshop tools,
+ * crafted to match the 3D Visual Catalog reference PDF proportions & finishes.
  * Every model pivots at bottom-center (y = 0) so it rests flush on workbench surfaces.
  */
 export class ToolModelFactory {
   private geos: THREE.BufferGeometry[] = [];
+  private ownMats: THREE.Material[] = [];
+  private ownTex: THREE.Texture[] = [];
   private materials: WorkshopMaterials;
+
+  private bastardMat: THREE.MeshStandardMaterial;
+  private smoothMat: THREE.MeshStandardMaterial;
+  private knurlMat: THREE.MeshStandardMaterial;
+  private protractorDialMat: THREE.MeshStandardMaterial;
+  private glassJarMat: THREE.MeshPhysicalMaterial;
+  private prussianBlueGlowMat: THREE.MeshStandardMaterial;
 
   constructor(materials: WorkshopMaterials) {
     this.materials = materials;
+
+    const bastardTex = this.trackTex(createFileTeethTexture(true));
+    const smoothTex = this.trackTex(createFileTeethTexture(false));
+    const knurlTex = this.trackTex(createKnurlTexture());
+    const dialTex = this.trackTex(createProtractorDialTexture());
+
+    this.bastardMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: bastardTex,
+        bumpMap: bastardTex,
+        bumpScale: 0.008,
+        metalness: 0.78,
+        roughness: 0.56,
+      }),
+    );
+    this.smoothMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: smoothTex,
+        bumpMap: smoothTex,
+        bumpScale: 0.0035,
+        metalness: 0.86,
+        roughness: 0.36,
+      }),
+    );
+    this.knurlMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xd0d6dc,
+        map: knurlTex,
+        bumpMap: knurlTex,
+        bumpScale: 0.006,
+        metalness: 0.92,
+        roughness: 0.3,
+      }),
+    );
+    this.protractorDialMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: dialTex,
+        metalness: 0.88,
+        roughness: 0.24,
+      }),
+    );
+    this.glassJarMat = this.trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xeef4ff,
+        metalness: 0.0,
+        roughness: 0.08,
+        transparent: true,
+        opacity: 0.34,
+        ior: 1.5,
+        clearcoat: 1.0,
+        depthWrite: false,
+      }),
+    );
+    this.prussianBlueGlowMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x102fa8,
+        roughness: 0.16,
+        metalness: 0.12,
+        emissive: new THREE.Color(0x06154e),
+        emissiveIntensity: 0.28,
+      }),
+    );
   }
 
   private track<T extends THREE.BufferGeometry>(geo: T): T {
@@ -18,35 +197,47 @@ export class ToolModelFactory {
     return geo;
   }
 
+  private trackMat<T extends THREE.Material>(mat: T): T {
+    this.ownMats.push(mat);
+    return mat;
+  }
+
+  private trackTex<T extends THREE.Texture>(tex: T): T {
+    this.ownTex.push(tex);
+    return tex;
+  }
+
   public dispose(): void {
     this.geos.forEach((g) => g.dispose());
+    this.ownMats.forEach((m) => m.dispose());
+    this.ownTex.forEach((t) => t.dispose());
     this.geos = [];
+    this.ownMats = [];
+    this.ownTex = [];
   }
 
   /**
-   * Heavy industrial swivel-base Bench Vice (9 parts, matches reference photos).
+   * Heavy industrial swivel-base Bench Vice (matching PDF Page 1 cobalt-blue casting + chrome jaws/screw).
    */
   public createBenchVice(): THREE.Group {
     const g = new THREE.Group();
 
-    // 1. Swivel mounting base flange
     const base = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.135, 0.148, 0.026, 20)),
+      this.track(new THREE.CylinderGeometry(0.135, 0.148, 0.026, 24)),
       this.materials.paintedMetalBlue,
     );
     base.position.y = 0.013;
     base.castShadow = true;
+    base.receiveShadow = true;
 
-    // 2. Bolt lugs (3 around flange)
-    const lugGeo = this.track(new THREE.CylinderGeometry(0.016, 0.016, 0.022, 10));
-    for (let i = 0; i < 3; i++) {
-      const ang = (i * Math.PI * 2) / 3 + 0.4;
+    const lugGeo = this.track(new THREE.CylinderGeometry(0.015, 0.015, 0.024, 6));
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2 + 0.78;
       const lug = new THREE.Mesh(lugGeo, this.materials.stainlessSteel);
-      lug.position.set(Math.cos(ang) * 0.125, 0.024, Math.sin(ang) * 0.125);
+      lug.position.set(Math.cos(ang) * 0.122, 0.024, Math.sin(ang) * 0.122);
       g.add(lug);
     }
 
-    // 3. Fixed body casting + anvil pad
     const body = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.14, 0.135, 0.21)),
       this.materials.paintedMetalBlue,
@@ -55,26 +246,25 @@ export class ToolModelFactory {
     body.castShadow = true;
 
     const anvilPad = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.11, 0.018, 0.09)),
+      this.track(new THREE.BoxGeometry(0.114, 0.02, 0.094)),
       this.materials.mildSteel,
     );
-    anvilPad.position.set(0, 0.165, -0.075);
+    anvilPad.position.set(0, 0.166, -0.074);
 
-    // 4. Fixed jaw tower & hardened jaw plate
     const fixedJaw = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.14, 0.095, 0.055)),
+      this.track(new THREE.BoxGeometry(0.142, 0.098, 0.056)),
       this.materials.paintedMetalBlue,
     );
     fixedJaw.position.set(0, 0.195, 0.015);
     fixedJaw.castShadow = true;
 
+    // Cross-hatched hardened jaw insert plate
     const fixedPlate = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.136, 0.042, 0.014)),
-      this.materials.castIron,
+      this.track(new THREE.BoxGeometry(0.138, 0.044, 0.014)),
+      this.knurlMat,
     );
-    fixedPlate.position.set(0, 0.218, 0.046);
+    fixedPlate.position.set(0, 0.22, 0.046);
 
-    // 5. Sliding jaw + slide beam (articulated group)
     const movableJawGroup = new THREE.Group();
     movableJawGroup.name = 'movable_jaw_group';
     const slideBar = new THREE.Mesh(
@@ -84,26 +274,25 @@ export class ToolModelFactory {
     slideBar.position.set(0, 0.105, 0.04);
 
     const movableJaw = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.14, 0.11, 0.055)),
+      this.track(new THREE.BoxGeometry(0.142, 0.112, 0.056)),
       this.materials.paintedMetalBlue,
     );
     movableJaw.position.set(0, 0.185, 0.125);
     movableJaw.castShadow = true;
 
     const movablePlate = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.136, 0.042, 0.014)),
-      this.materials.castIron,
+      this.track(new THREE.BoxGeometry(0.138, 0.044, 0.014)),
+      this.knurlMat,
     );
-    movablePlate.position.set(0, 0.218, 0.094);
+    movablePlate.position.set(0, 0.22, 0.094);
     movableJawGroup.add(slideBar, movableJaw, movablePlate);
 
-    // 6. Lead screw collar & tommy-bar handle (centered on lead screw axis y=0.105 for true spin)
     const spindleGroup = new THREE.Group();
     spindleGroup.name = 'spindle_group';
     spindleGroup.position.set(0, 0.105, 0.18);
 
     const screwCollar = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 14)),
+      this.track(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 16)),
       this.materials.stainlessSteel,
     );
     screwCollar.rotation.x = Math.PI / 2;
@@ -119,7 +308,7 @@ export class ToolModelFactory {
     );
     tommyBar.position.set(0, -0.065, 0);
 
-    const knobGeo = this.track(new THREE.SphereGeometry(0.014, 10, 10));
+    const knobGeo = this.track(new THREE.SphereGeometry(0.0145, 12, 12));
     const knobTop = new THREE.Mesh(knobGeo, this.materials.stainlessSteel);
     knobTop.position.set(0, 0.055, 0);
     const knobBot = new THREE.Mesh(knobGeo, this.materials.stainlessSteel);
@@ -127,20 +316,12 @@ export class ToolModelFactory {
     handlePivot.add(tommyBar, knobTop, knobBot);
     spindleGroup.add(screwCollar, handlePivot);
 
-    g.add(
-      base,
-      body,
-      anvilPad,
-      fixedJaw,
-      fixedPlate,
-      movableJawGroup,
-      spindleGroup,
-    );
+    g.add(base, body, anvilPad, fixedJaw, fixedPlate, movableJawGroup, spindleGroup);
     return g;
   }
 
   /**
-   * Machined Mild Steel Workpiece billet (100 × 60 mm nominal footprint with dynamic surface support).
+   * Machined Mild Steel Workpiece billet (100 × 60 mm footprint with dynamic surface support).
    */
   public createSteelWorkpiece(
     prussianCoated = false,
@@ -158,17 +339,17 @@ export class ToolModelFactory {
     const topFinish = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.098, 0.0025, 0.058)),
       topSurfaceMaterial ??
-        (prussianCoated ? this.materials.prussianBlueLiquid : this.materials.stainlessSteel),
+        (prussianCoated ? this.prussianBlueGlowMat : this.materials.stainlessSteel),
     );
     topFinish.name = 'workpiece_top_face';
     topFinish.position.y = 0.017;
     topFinish.receiveShadow = true;
 
     const chamferRim = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.102, 0.004, 0.062)),
+      this.track(new THREE.BoxGeometry(0.1015, 0.003, 0.0615)),
       this.materials.castIron,
     );
-    chamferRim.position.y = 0.002;
+    chamferRim.position.y = 0.0015;
 
     g.add(body, topFinish, chamferRim);
     return g;
@@ -200,13 +381,13 @@ export class ToolModelFactory {
   public createWorkpieceRoundBar(): THREE.Group {
     const g = new THREE.Group();
     const cyl = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0325, 0.0325, 0.022, 20)),
+      this.track(new THREE.CylinderGeometry(0.0325, 0.0325, 0.022, 24)),
       this.materials.castIron,
     );
     cyl.position.y = 0.011;
     cyl.castShadow = true;
     const topFace = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.03, 0.03, 0.002, 20)),
+      this.track(new THREE.CylinderGeometry(0.03, 0.03, 0.002, 24)),
       this.materials.aluminium,
     );
     topFace.position.y = 0.0225;
@@ -215,44 +396,45 @@ export class ToolModelFactory {
   }
 
   /**
-   * Flat Bastard / Smooth File (4 parts: serrated blade, tang, brass ferrule, handle).
+   * Flat Bastard / Smooth File (matching PDF Page 1: cross-hatched steel blade, brass ferrule, turned hardwood handle).
    */
-  public createFlatFile(redHandle = false): THREE.Group {
+  public createFlatFile(isSmooth = false): THREE.Group {
     const g = new THREE.Group();
     const blade = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.028, 0.006, 0.26)),
-      this.materials.castIron,
+      this.track(new THREE.BoxGeometry(0.028, 0.006, 0.25)),
+      isSmooth ? this.smoothMat : this.bastardMat,
     );
-    blade.position.set(0, 0.009, 0.05);
+    blade.position.set(0, 0.009, 0.052);
     blade.castShadow = true;
 
+    // Slight tapered heel shoulder
     const tang = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.012, 0.005, 0.035)),
+      this.track(new THREE.BoxGeometry(0.014, 0.005, 0.032)),
       this.materials.mildSteel,
     );
-    tang.position.set(0, 0.009, -0.09);
+    tang.position.set(0, 0.009, -0.088);
 
     const ferrule = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.013, 0.013, 0.016, 12)),
+      this.track(new THREE.CylinderGeometry(0.0135, 0.0135, 0.018, 16)),
       this.materials.brass,
     );
     ferrule.rotation.x = Math.PI / 2;
-    ferrule.position.set(0, 0.013, -0.112);
+    ferrule.position.set(0, 0.013, -0.11);
 
     const handlePts = [
-      new THREE.Vector2(0.009, 0),
-      new THREE.Vector2(0.014, 0.025),
-      new THREE.Vector2(0.017, 0.065),
-      new THREE.Vector2(0.015, 0.095),
-      new THREE.Vector2(0.006, 0.11),
-      new THREE.Vector2(0, 0.112),
+      new THREE.Vector2(0.01, 0),
+      new THREE.Vector2(0.0145, 0.025),
+      new THREE.Vector2(0.0175, 0.064),
+      new THREE.Vector2(0.0155, 0.095),
+      new THREE.Vector2(0.007, 0.112),
+      new THREE.Vector2(0, 0.115),
     ];
     const handle = new THREE.Mesh(
-      this.track(new THREE.LatheGeometry(handlePts, 14)),
-      redHandle ? this.materials.plasticRed : this.materials.plasticBlack,
+      this.track(new THREE.LatheGeometry(handlePts, 16)),
+      this.materials.woodHandle,
     );
     handle.rotation.x = -Math.PI / 2;
-    handle.position.set(0, 0.015, -0.12);
+    handle.position.set(0, 0.015, -0.118);
     handle.castShadow = true;
 
     g.add(blade, tang, ferrule, handle);
@@ -260,65 +442,101 @@ export class ToolModelFactory {
   }
 
   /**
-   * Steel Wire Brush (3 parts: wooden grip, neck, brass/steel bristle rows).
+   * Steel Wire Brush (matching PDF Page 1: contoured hardwood handle + dense rows of steel bristle tufts).
    */
   public createSteelBrush(): THREE.Group {
     const g = new THREE.Group();
     const block = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.032, 0.016, 0.14)),
+      this.track(new THREE.BoxGeometry(0.034, 0.016, 0.138)),
       this.materials.woodHandle,
     );
-    block.position.set(0, 0.024, 0.02);
+    block.position.set(0, 0.027, 0.02);
     block.castShadow = true;
 
-    const handle = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.022, 0.014, 0.12)),
+    const neck = new THREE.Mesh(
+      this.track(new THREE.BoxGeometry(0.022, 0.013, 0.055)),
       this.materials.woodHandle,
     );
-    handle.position.set(0, 0.024, -0.105);
+    neck.position.set(0, 0.025, -0.072);
+    neck.rotation.x = -0.12;
 
-    const bristles = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.026, 0.018, 0.115)),
-      this.materials.brass,
+    const handle = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.01, 0.012, 0.092, 12)),
+      this.materials.woodHandle,
     );
-    bristles.position.set(0, 0.009, 0.025);
+    handle.rotation.x = Math.PI / 2;
+    handle.scale.set(1.1, 0.65, 1.0);
+    handle.position.set(0, 0.021, -0.136);
+    handle.castShadow = true;
 
-    g.add(block, handle, bristles);
+    // Individual rows of metallic steel bristle tufts (matches PDF Page 1!)
+    const tuftGeo = this.track(new THREE.CylinderGeometry(0.0022, 0.0026, 0.021, 5));
+    const rows = 3;
+    const cols = 12;
+    const inst = new THREE.InstancedMesh(tuftGeo, this.materials.mildSteel, rows * cols);
+    const dummy = new THREE.Object3D();
+    let idx = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        dummy.position.set(
+          (r - 1) * 0.009,
+          0.0105,
+          -0.034 + c * 0.0098,
+        );
+        dummy.rotation.set(0, 0, (r - 1) * 0.08);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx++, dummy.matrix);
+      }
+    }
+    inst.instanceMatrix.needsUpdate = true;
+
+    g.add(block, neck, handle, inst);
     return g;
   }
 
   /**
-   * Folded Workshop Cleaning Cloth (3 layered fabric folds).
+   * Folded Workshop Cleaning Cloth (matching PDF Page 1: soft layered rounded navy cotton rag).
    */
   public createCleaningCloth(): THREE.Group {
     const g = new THREE.Group();
     const layer1 = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.16, 0.01, 0.13)),
+      this.track(new THREE.BoxGeometry(0.155, 0.011, 0.13)),
       this.materials.clothBlue,
     );
-    layer1.position.y = 0.005;
+    layer1.position.y = 0.0055;
     layer1.castShadow = true;
 
     const layer2 = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.145, 0.009, 0.115)),
+      this.track(new THREE.BoxGeometry(0.145, 0.01, 0.118)),
       this.materials.clothBlue,
     );
-    layer2.position.set(0.004, 0.013, 0.003);
-    layer2.rotation.y = 0.06;
+    layer2.position.set(0.004, 0.0145, 0.002);
+    layer2.rotation.y = 0.05;
+    layer2.castShadow = true;
 
-    const fold = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.009, 0.009, 0.15, 10)),
+    // Soft rounded edge folds
+    const edgeGeo = this.track(new THREE.CylinderGeometry(0.008, 0.008, 0.15, 10));
+    const frontFold = new THREE.Mesh(edgeGeo, this.materials.clothBlue);
+    frontFold.rotation.z = Math.PI / 2;
+    frontFold.position.set(0, 0.012, 0.062);
+
+    const backFold = new THREE.Mesh(edgeGeo, this.materials.clothBlue);
+    backFold.rotation.z = Math.PI / 2;
+    backFold.position.set(0, 0.014, -0.058);
+
+    const ridge = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.006, 0.006, 0.125, 10)),
       this.materials.clothBlue,
     );
-    fold.rotation.z = Math.PI / 2;
-    fold.position.set(0, 0.015, -0.055);
+    ridge.rotation.x = Math.PI / 2;
+    ridge.position.set(-0.025, 0.02, 0);
 
-    g.add(layer1, layer2, fold);
+    g.add(layer1, layer2, frontFold, backFold, ridge);
     return g;
   }
 
   /**
-   * Graduated 300mm Stainless Steel Rule (3 parts: main rule, beveled edge, hanging hole).
+   * Graduated 300mm Stainless Steel Rule.
    */
   public createSteelRule(): THREE.Group {
     const g = new THREE.Group();
@@ -335,42 +553,42 @@ export class ToolModelFactory {
     );
     backPlate.position.y = 0.0008;
 
-    const endCap = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.005, 0.005, 0.004, 10)),
+    const hole = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.0045, 0.0045, 0.004, 12)),
       this.materials.castIron,
     );
-    endCap.position.set(-0.145, 0.002, 0);
+    hole.position.set(-0.145, 0.002, 0);
 
-    g.add(strip, backPlate, endCap);
+    g.add(strip, backPlate, hole);
     return g;
   }
 
   /**
-   * Engineer's Try Square (4 parts: heavy stock, brass face strip, stainless blade, rivets).
+   * Engineer's Try Square (heavy dark stock, inlaid brass edge strip, brushed stainless blade, brass rivets).
    */
   public createTrySquare(): THREE.Group {
     const g = new THREE.Group();
     const stock = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.034, 0.016, 0.13)),
+      this.track(new THREE.BoxGeometry(0.034, 0.017, 0.132)),
       this.materials.castIronDarkPlate,
     );
-    stock.position.set(-0.065, 0.008, 0);
+    stock.position.set(-0.065, 0.0085, 0);
     stock.castShadow = true;
 
     const brassStrip = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.006, 0.015, 0.128)),
+      this.track(new THREE.BoxGeometry(0.006, 0.016, 0.13)),
       this.materials.brass,
     );
-    brassStrip.position.set(-0.047, 0.008, 0);
+    brassStrip.position.set(-0.047, 0.0085, 0);
 
     const blade = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.16, 0.003, 0.028)),
+      this.track(new THREE.BoxGeometry(0.165, 0.003, 0.028)),
       this.materials.stainlessSteel,
     );
-    blade.position.set(0.02, 0.008, -0.051);
+    blade.position.set(0.022, 0.0085, -0.051);
     blade.castShadow = true;
 
-    const rivetGeo = this.track(new THREE.CylinderGeometry(0.003, 0.003, 0.017, 8));
+    const rivetGeo = this.track(new THREE.CylinderGeometry(0.0032, 0.0032, 0.018, 10));
     for (const rz of [-0.042, -0.058]) {
       const r = new THREE.Mesh(rivetGeo, this.materials.brass);
       r.position.set(-0.065, 0.0085, rz);
@@ -382,211 +600,225 @@ export class ToolModelFactory {
   }
 
   /**
-   * Vernier Caliper (6 parts: main beam, fixed external/internal jaws, slider, movable jaws, thumb roller).
+   * Vernier Caliper (matching PDF Page 2 & 5: engraved beam, precision external/internal jaws, slider, brass lock).
    */
   public createVernierCaliper(): THREE.Group {
     const g = new THREE.Group();
     const beam = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.26, 0.004, 0.022)),
+      this.track(new THREE.BoxGeometry(0.265, 0.0042, 0.022)),
       this.materials.steelRule,
     );
     beam.position.y = 0.004;
     beam.castShadow = true;
 
     const fixedExtJaw = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.016, 0.004, 0.052)),
+      this.track(new THREE.BoxGeometry(0.016, 0.0042, 0.054)),
       this.materials.stainlessSteel,
     );
-    fixedExtJaw.position.set(-0.122, 0.004, 0.026);
+    fixedExtJaw.position.set(-0.124, 0.004, 0.027);
 
     const fixedIntJaw = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.012, 0.004, 0.024)),
+      this.track(new THREE.BoxGeometry(0.012, 0.0042, 0.025)),
       this.materials.stainlessSteel,
     );
-    fixedIntJaw.position.set(-0.12, 0.004, -0.018);
+    fixedIntJaw.position.set(-0.122, 0.004, -0.018);
 
     const sliderGroup = new THREE.Group();
     sliderGroup.name = 'caliper_slider_group';
     sliderGroup.position.set(-0.04, 0, 0);
 
     const slider = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.054, 0.008, 0.028)),
+      this.track(new THREE.BoxGeometry(0.056, 0.0085, 0.029)),
       this.materials.stainlessSteel,
     );
     slider.position.set(0, 0.005, 0);
 
     const movExtJaw = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.016, 0.004, 0.052)),
+      this.track(new THREE.BoxGeometry(0.016, 0.0042, 0.054)),
       this.materials.stainlessSteel,
     );
-    movExtJaw.position.set(-0.018, 0.004, 0.026);
+    movExtJaw.position.set(-0.018, 0.004, 0.027);
 
     const movIntJaw = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.012, 0.004, 0.024)),
+      this.track(new THREE.BoxGeometry(0.012, 0.0042, 0.025)),
       this.materials.stainlessSteel,
     );
     movIntJaw.position.set(-0.018, 0.004, -0.018);
 
     const lockScrew = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0045, 0.0045, 0.012, 10)),
+      this.track(new THREE.CylinderGeometry(0.0048, 0.0048, 0.012, 12)),
       this.materials.brass,
     );
     lockScrew.name = 'lock_screw';
     lockScrew.position.set(0.01, 0.011, -0.01);
 
-    sliderGroup.add(slider, movExtJaw, movIntJaw, lockScrew);
+    const thumbRoller = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 12)),
+      this.knurlMat,
+    );
+    thumbRoller.position.set(0.022, 0.006, 0.015);
+
+    sliderGroup.add(slider, movExtJaw, movIntJaw, lockScrew, thumbRoller);
     g.add(beam, fixedExtJaw, fixedIntJaw, sliderGroup);
     return g;
   }
 
   /**
-   * Outside Micrometer (6 parts: C-frame, anvil, spindle, graduated sleeve, knurled thimble, ratchet stop).
+   * Outside Micrometer (matching PDF Page 2: true curved C-frame arc, knurled thimble, ratchet stop).
    */
   public createOutsideMicrometer(): THREE.Group {
     const g = new THREE.Group();
-    // C-frame built from 3 angled/curved bars
-    const frameBack = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.08, 0.008, 0.018)),
-      this.materials.paintedMetalDarkSlate,
-    );
-    frameBack.position.set(-0.02, 0.006, 0.032);
-    frameBack.castShadow = true;
 
-    const frameLeft = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.018, 0.008, 0.065)),
+    // True curved forged C-frame (TubeGeometry matching real micrometer bow!)
+    const bowCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.048, 0.008, -0.022),
+      new THREE.Vector3(-0.054, 0.008, 0.008),
+      new THREE.Vector3(-0.02, 0.008, 0.036),
+      new THREE.Vector3(0.016, 0.008, 0.008),
+      new THREE.Vector3(0.022, 0.008, -0.022),
+    ]);
+    const cFrame = new THREE.Mesh(
+      this.track(new THREE.TubeGeometry(bowCurve, 26, 0.0095, 10, false)),
       this.materials.paintedMetalDarkSlate,
     );
-    frameLeft.position.set(-0.055, 0.006, 0.002);
-
-    const frameRight = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.018, 0.008, 0.065)),
-      this.materials.paintedMetalDarkSlate,
-    );
-    frameRight.position.set(0.015, 0.006, 0.002);
+    cFrame.castShadow = true;
 
     const anvil = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.004, 0.004, 0.018, 10)),
+      this.track(new THREE.CylinderGeometry(0.0042, 0.0042, 0.02, 12)),
       this.materials.stainlessSteel,
     );
     anvil.rotation.z = Math.PI / 2;
-    anvil.position.set(-0.04, 0.007, -0.022);
+    anvil.position.set(-0.04, 0.008, -0.022);
 
     const sleeve = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.009, 0.009, 0.048, 14)),
+      this.track(new THREE.CylinderGeometry(0.009, 0.009, 0.048, 16)),
       this.materials.stainlessSteel,
     );
     sleeve.rotation.z = Math.PI / 2;
     sleeve.position.set(0.042, 0.009, -0.022);
 
     const spindle = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0038, 0.0038, 0.048, 10)),
+      this.track(new THREE.CylinderGeometry(0.0038, 0.0038, 0.048, 12)),
       this.materials.stainlessSteel,
     );
     spindle.name = 'micrometer_spindle';
     spindle.rotation.z = Math.PI / 2;
-    spindle.position.set(0.0, 0.007, -0.022);
+    spindle.position.set(0.0, 0.008, -0.022);
 
     const lockLever = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0035, 0.0035, 0.012, 8)),
+      this.track(new THREE.CylinderGeometry(0.0038, 0.0038, 0.014, 10)),
       this.materials.brass,
     );
     lockLever.name = 'lock_screw';
-    lockLever.position.set(0.018, 0.013, -0.022);
+    lockLever.position.set(0.018, 0.014, -0.022);
 
     const thimbleGroup = new THREE.Group();
     thimbleGroup.name = 'micrometer_thimble_group';
     thimbleGroup.position.set(0.078, 0.012, -0.022);
 
     const thimble = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.012, 0.012, 0.042, 16)),
-      this.materials.aluminium,
+      this.track(new THREE.CylinderGeometry(0.0125, 0.0125, 0.044, 18)),
+      this.knurlMat,
     );
     thimble.rotation.z = Math.PI / 2;
 
     const ratchet = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.007, 0.007, 0.016, 12)),
+      this.track(new THREE.CylinderGeometry(0.007, 0.007, 0.017, 14)),
       this.materials.brass,
     );
     ratchet.name = 'micrometer_ratchet';
     ratchet.rotation.z = Math.PI / 2;
-    ratchet.position.set(0.027, 0, 0);
+    ratchet.position.set(0.028, 0, 0);
 
     thimbleGroup.add(thimble, ratchet);
-    g.add(frameBack, frameLeft, frameRight, anvil, spindle, sleeve, lockLever, thimbleGroup);
+    g.add(cFrame, anvil, spindle, sleeve, lockLever, thimbleGroup);
     return g;
   }
 
   /**
-   * Inside Measuring Caliper / Telescoping Bore Gauge (4 parts).
+   * Inside Measuring Caliper / Telescoping Bore Gauge (matching PDF Page 2: stainless T-gauge with brass lock/tips).
    */
   public createInsideMeasuringGauge(): THREE.Group {
     const g = new THREE.Group();
     const stem = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 10)),
+      this.track(new THREE.CylinderGeometry(0.0052, 0.0052, 0.14, 12)),
       this.materials.stainlessSteel,
     );
     stem.rotation.x = Math.PI / 2;
-    stem.position.set(0, 0.007, 0);
+    stem.position.set(0, 0.008, 0);
+    stem.castShadow = true;
 
     const crossHead = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.006, 0.006, 0.085, 10)),
+      this.track(new THREE.CylinderGeometry(0.006, 0.006, 0.088, 12)),
       this.materials.stainlessSteel,
     );
     crossHead.name = 'inside_cross_head';
     crossHead.rotation.z = Math.PI / 2;
-    crossHead.position.set(0, 0.007, 0.065);
+    crossHead.position.set(0, 0.008, 0.065);
+
+    const tipGeo = this.track(new THREE.SphereGeometry(0.0062, 10, 10));
+    const tL = new THREE.Mesh(tipGeo, this.materials.brass);
+    tL.position.set(-0.044, 0.008, 0.065);
+    const tR = new THREE.Mesh(tipGeo, this.materials.brass);
+    tR.position.set(0.044, 0.008, 0.065);
 
     const lockKnob = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.01, 0.01, 0.018, 12)),
+      this.track(new THREE.CylinderGeometry(0.0105, 0.0105, 0.018, 14)),
       this.materials.brass,
     );
     lockKnob.name = 'lock_screw';
     lockKnob.rotation.x = Math.PI / 2;
     lockKnob.position.set(0, 0.01, -0.07);
 
-    g.add(stem, crossHead, lockKnob);
+    g.add(stem, crossHead, tL, tR, lockKnob);
     return g;
   }
 
   /**
-   * Depth Measurement Micrometer (4 parts: precision base bridge, spindle rod, sleeve, thimble).
+   * Depth Measurement Micrometer (matching PDF Page 2: hardened base bridge, knurled thimble, measuring rod).
    */
   public createDepthMicrometer(): THREE.Group {
     const g = new THREE.Group();
     const baseBar = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.12, 0.016, 0.02)),
+      this.track(new THREE.BoxGeometry(0.125, 0.017, 0.022)),
       this.materials.castIronDarkPlate,
     );
-    baseBar.position.y = 0.008;
+    baseBar.position.y = 0.0085;
     baseBar.castShadow = true;
 
     const sleeve = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.009, 0.009, 0.055, 14)),
+      this.track(new THREE.CylinderGeometry(0.009, 0.009, 0.056, 16)),
       this.materials.stainlessSteel,
     );
-    sleeve.position.y = 0.043;
+    sleeve.position.y = 0.044;
 
     const thimble = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.012, 0.012, 0.045, 14)),
-      this.materials.aluminium,
+      this.track(new THREE.CylinderGeometry(0.0125, 0.0125, 0.046, 18)),
+      this.knurlMat,
     );
     thimble.name = 'depth_thimble';
-    thimble.position.y = 0.082;
+    thimble.position.y = 0.084;
+
+    const cap = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.007, 0.007, 0.014, 12)),
+      this.materials.brass,
+    );
+    cap.position.y = 0.112;
 
     const tipRod = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0025, 0.0025, 0.035, 10)),
+      this.track(new THREE.CylinderGeometry(0.0025, 0.0025, 0.036, 10)),
       this.materials.mildSteel,
     );
     tipRod.name = 'depth_rod';
     tipRod.position.set(0.055, 0.004, 0.03);
     tipRod.rotation.z = Math.PI / 2;
 
-    g.add(baseBar, sleeve, thimble, tipRod);
+    g.add(baseBar, sleeve, thimble, cap, tipRod);
     return g;
   }
 
   /**
-   * Precision Cast-Iron Surface Plate (4 parts: ribbed under-frame, lapped plate, 2 brass handles).
+   * Precision Cast-Iron Surface Plate.
    */
   public createSurfacePlate(): THREE.Group {
     const g = new THREE.Group();
@@ -605,7 +837,7 @@ export class ToolModelFactory {
     topPlate.castShadow = true;
     topPlate.receiveShadow = true;
 
-    const handleGeo = this.track(new THREE.CylinderGeometry(0.007, 0.007, 0.14, 10));
+    const handleGeo = this.track(new THREE.CylinderGeometry(0.007, 0.007, 0.14, 12));
     const hL = new THREE.Mesh(handleGeo, this.materials.mildSteel);
     hL.rotation.x = Math.PI / 2;
     hL.position.set(-0.31, 0.055, 0);
@@ -618,66 +850,95 @@ export class ToolModelFactory {
   }
 
   /**
-   * Prussian Blue Marking Medium Bottle (3 parts: bottle, label band, applicator cap).
+   * Prussian Blue Marking Medium Jar (matching PDF Page 3: transparent glass jar filled with rich royal blue ink!).
    */
   public createMarkingMedium(): THREE.Group {
     const g = new THREE.Group();
-    const bottle = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.028, 0.03, 0.082, 16)),
-      this.materials.plasticBlack,
-    );
-    bottle.position.y = 0.041;
-    bottle.castShadow = true;
 
-    const label = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0305, 0.0305, 0.042, 16)),
-      this.materials.prussianBlueLiquid,
+    const liquid = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.0285, 0.029, 0.06, 20)),
+      this.prussianBlueGlowMat,
     );
-    label.position.y = 0.042;
+    liquid.position.y = 0.034;
+
+    const jar = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.033, 0.033, 0.078, 22)),
+      this.glassJarMat,
+    );
+    jar.position.y = 0.039;
+    jar.castShadow = true;
+
+    const shoulder = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.024, 0.032, 0.012, 20)),
+      this.glassJarMat,
+    );
+    shoulder.position.y = 0.083;
 
     const cap = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.016, 0.018, 0.026, 12)),
-      this.materials.plasticRed,
+      this.track(new THREE.CylinderGeometry(0.025, 0.025, 0.018, 20)),
+      this.materials.stainlessSteel,
     );
     cap.name = 'bottle_cap';
     cap.position.y = 0.095;
 
-    g.add(bottle, label, cap);
+    g.add(liquid, jar, shoulder, cap);
     return g;
   }
 
   /**
-   * Hardened Engineer's Scriber (3 parts: knurled body, straight point, bent point).
+   * Hardened Engineer's Scriber (matching uploaded ref photo: black diamond-knurled dual-band grip + straight & 90° hooked tips).
    */
   public createScriber(): THREE.Group {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 12)),
-      this.materials.stainlessSteel,
+    const gripBack = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.0052, 0.0052, 0.056, 14)),
+      this.materials.plasticBlack,
     );
-    body.rotation.x = Math.PI / 2;
-    body.position.y = 0.005;
+    gripBack.rotation.x = Math.PI / 2;
+    gripBack.position.set(0, 0.0055, -0.032);
+    gripBack.castShadow = true;
+
+    const waist = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.0044, 0.0044, 0.016, 14)),
+      this.materials.castIronDarkPlate,
+    );
+    waist.rotation.x = Math.PI / 2;
+    waist.position.set(0, 0.0055, 0.004);
+
+    const gripFront = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.0052, 0.0052, 0.056, 14)),
+      this.knurlMat,
+    );
+    gripFront.rotation.x = Math.PI / 2;
+    gripFront.position.set(0, 0.0055, 0.04);
 
     const tip1 = new THREE.Mesh(
-      this.track(new THREE.ConeGeometry(0.004, 0.045, 10)),
-      this.materials.castIron,
+      this.track(new THREE.ConeGeometry(0.004, 0.052, 12)),
+      this.materials.stainlessSteel,
     );
     tip1.rotation.x = Math.PI / 2;
-    tip1.position.set(0, 0.005, 0.092);
+    tip1.position.set(0, 0.0055, 0.094);
+
+    const rearShaft = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.0028, 0.0036, 0.042, 10)),
+      this.materials.stainlessSteel,
+    );
+    rearShaft.rotation.x = Math.PI / 2;
+    rearShaft.position.set(0, 0.0055, -0.08);
 
     const tip2 = new THREE.Mesh(
-      this.track(new THREE.ConeGeometry(0.0035, 0.035, 10)),
-      this.materials.castIron,
+      this.track(new THREE.ConeGeometry(0.0032, 0.028, 10)),
+      this.materials.stainlessSteel,
     );
-    tip2.rotation.x = -Math.PI / 3;
-    tip2.position.set(0, 0.012, -0.082);
+    tip2.rotation.x = -Math.PI / 2;
+    tip2.position.set(0, 0.017, -0.101);
 
-    g.add(body, tip1, tip2);
+    g.add(gripBack, waist, gripFront, tip1, rearShaft, tip2);
     return g;
   }
 
   /**
-   * Universal Surface Gauge (5 parts: stepped cast base, vertical pillar, clamp collar, scriber rod).
+   * Universal Surface Gauge (matching PDF Page 3: stepped cast base, vertical pillar, brass clamps, scriber rod).
    */
   public createSurfaceGauge(): THREE.Group {
     const g = new THREE.Group();
@@ -689,13 +950,13 @@ export class ToolModelFactory {
     base.castShadow = true;
 
     const rocker = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.014, 0.014, 0.038, 12)),
+      this.track(new THREE.CylinderGeometry(0.014, 0.014, 0.038, 14)),
       this.materials.mildSteel,
     );
     rocker.position.set(0, 0.035, -0.01);
 
     const spindle = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0055, 0.0055, 0.24, 12)),
+      this.track(new THREE.CylinderGeometry(0.0055, 0.0055, 0.24, 14)),
       this.materials.stainlessSteel,
     );
     spindle.position.set(0, 0.14, -0.01);
@@ -706,14 +967,14 @@ export class ToolModelFactory {
     armGroup.position.set(0, 0.155, -0.01);
 
     const clamp = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.013, 0.013, 0.024, 12)),
+      this.track(new THREE.CylinderGeometry(0.0135, 0.0135, 0.024, 14)),
       this.materials.brass,
     );
     clamp.name = 'lock_screw';
     clamp.rotation.z = Math.PI / 2;
 
     const needle = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0028, 0.0015, 0.16, 8)),
+      this.track(new THREE.CylinderGeometry(0.0028, 0.0014, 0.165, 10)),
       this.materials.mildSteel,
     );
     needle.rotation.x = Math.PI / 2;
@@ -725,7 +986,7 @@ export class ToolModelFactory {
   }
 
   /**
-   * Vernier Height Gauge (5 parts: heavy base, graduated upright beam, slider, clamp screw, carbide scriber).
+   * Vernier Height Gauge (matching PDF Page 3).
    */
   public createVernierHeightGauge(): THREE.Group {
     const g = new THREE.Group();
@@ -744,7 +1005,6 @@ export class ToolModelFactory {
     column.position.set(0, 0.178, -0.015);
     column.castShadow = true;
 
-    // Graduated main-scale reading face along the vertical column
     const scaleFace = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.014, 0.30, 0.002)),
       this.materials.steelRule,
@@ -774,14 +1034,14 @@ export class ToolModelFactory {
     scriberArm.position.set(0, -0.012, 0.049);
 
     const scriberTip = new THREE.Mesh(
-      this.track(new THREE.ConeGeometry(0.004, 0.022, 8)),
+      this.track(new THREE.ConeGeometry(0.004, 0.022, 10)),
       this.materials.castIron,
     );
     scriberTip.rotation.x = Math.PI / 2;
     scriberTip.position.set(0, -0.012, 0.104);
 
     const lockKnob = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.008, 0.008, 0.016, 10)),
+      this.track(new THREE.CylinderGeometry(0.008, 0.008, 0.016, 12)),
       this.materials.brass,
     );
     lockKnob.name = 'lock_screw';
@@ -801,18 +1061,18 @@ export class ToolModelFactory {
   }
 
   /**
-   * Spring Divider (4 parts: spring head, hinge pin, twin tapered legs).
+   * Spring Divider (matching PDF Page 4).
    */
   public createDivider(): THREE.Group {
     const g = new THREE.Group();
     const springRing = new THREE.Mesh(
-      this.track(new THREE.TorusGeometry(0.012, 0.0035, 8, 16)),
+      this.track(new THREE.TorusGeometry(0.013, 0.0038, 10, 20)),
       this.materials.castIron,
     );
     springRing.rotation.x = Math.PI / 2;
     springRing.position.set(0, 0.007, -0.075);
 
-    const legGeo = this.track(new THREE.ConeGeometry(0.004, 0.16, 8));
+    const legGeo = this.track(new THREE.ConeGeometry(0.0042, 0.16, 10));
 
     const legLPivot = new THREE.Group();
     legLPivot.name = 'divider_leg_l_pivot';
@@ -833,30 +1093,37 @@ export class ToolModelFactory {
     legRPivot.add(legR);
 
     const screwBar = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0022, 0.0022, 0.055, 8)),
+      this.track(new THREE.CylinderGeometry(0.0024, 0.0024, 0.06, 10)),
       this.materials.brass,
     );
     screwBar.rotation.z = Math.PI / 2;
     screwBar.position.set(0, 0.007, -0.02);
 
-    g.add(springRing, legLPivot, legRPivot, screwBar);
+    const adjWheel = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 16)),
+      this.knurlMat,
+    );
+    adjWheel.rotation.z = Math.PI / 2;
+    adjWheel.position.set(0.028, 0.007, -0.02);
+
+    g.add(springRing, legLPivot, legRPivot, screwBar, adjWheel);
     return g;
   }
 
   /**
-   * Universal Bevel Protractor (4 parts: circular dial, turret ring, clamp knob, stainless blade).
+   * Universal Bevel Protractor (matching PDF Page 4 & 5: engraved radial degree dial + stainless blade).
    */
   public createBevelProtractor(): THREE.Group {
     const g = new THREE.Group();
     const dial = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.052, 0.052, 0.008, 24)),
-      this.materials.stainlessSteel,
+      this.track(new THREE.CylinderGeometry(0.054, 0.054, 0.008, 32)),
+      this.protractorDialMat,
     );
     dial.position.y = 0.005;
     dial.castShadow = true;
 
     const ring = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.036, 0.036, 0.011, 20)),
+      this.track(new THREE.CylinderGeometry(0.036, 0.036, 0.011, 24)),
       this.materials.aluminium,
     );
     ring.position.y = 0.007;
@@ -867,14 +1134,14 @@ export class ToolModelFactory {
     bladePivot.rotation.y = 0.35;
 
     const blade = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.24, 0.003, 0.018)),
+      this.track(new THREE.BoxGeometry(0.245, 0.0032, 0.018)),
       this.materials.stainlessSteel,
     );
-    blade.position.set(0.03, 0, 0);
+    blade.position.set(0.032, 0, 0);
     bladePivot.add(blade);
 
     const knob = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.009, 0.009, 0.014, 12)),
+      this.track(new THREE.CylinderGeometry(0.0095, 0.0095, 0.014, 14)),
       this.materials.brass,
     );
     knob.name = 'lock_screw';
@@ -885,81 +1152,99 @@ export class ToolModelFactory {
   }
 
   /**
-   * Centre Punch (3 parts: octagonal shank, tapered neck, 90° conical point).
+   * Centre Punch 90° (matching uploaded ref photo: hexagonal striking head + deep knurled shank + long tapered nose).
    */
   public createCentrePunch(): THREE.Group {
     const g = new THREE.Group();
+    const hexHead = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(0.0092, 0.0092, 0.034, 6)),
+      this.materials.castIronDarkPlate,
+    );
+    hexHead.rotation.x = Math.PI / 2;
+    hexHead.position.set(0, 0.0092, -0.056);
+    hexHead.castShadow = true;
+
     const shank = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0075, 0.0075, 0.095, 8)),
-      this.materials.castIron,
+      this.track(new THREE.CylinderGeometry(0.0086, 0.0086, 0.068, 16)),
+      this.knurlMat,
     );
     shank.rotation.x = Math.PI / 2;
-    shank.position.set(0, 0.0075, -0.015);
+    shank.position.set(0, 0.0088, -0.005);
     shank.castShadow = true;
 
     const neck = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0035, 0.0075, 0.028, 12)),
+      this.track(new THREE.CylinderGeometry(0.0036, 0.0082, 0.038, 14)),
       this.materials.mildSteel,
     );
     neck.rotation.x = Math.PI / 2;
-    neck.position.set(0, 0.0075, 0.046);
+    neck.position.set(0, 0.0085, 0.048);
 
     const point = new THREE.Mesh(
-      this.track(new THREE.ConeGeometry(0.0035, 0.01, 12)),
-      this.materials.stainlessSteel,
+      this.track(new THREE.ConeGeometry(0.0038, 0.01, 14)),
+      this.materials.castIronDarkPlate,
     );
     point.rotation.x = Math.PI / 2;
-    point.position.set(0, 0.0075, 0.065);
+    point.position.set(0, 0.0085, 0.072);
 
-    g.add(shank, neck, point);
+    g.add(hexHead, shank, neck, point);
     return g;
   }
 
   /**
-   * Workpiece Support / Precision Cast-Iron V-Block & Anvil Pad (4 parts).
+   * Workpiece Support / Sculpted Cast-Iron Horn Anvil (matching PDF Page 4!).
    */
   public createWorkpieceSupport(): THREE.Group {
     const g = new THREE.Group();
-    const base = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.11, 0.038, 0.09)),
+    const baseFoot = new THREE.Mesh(
+      this.track(new THREE.BoxGeometry(0.115, 0.018, 0.088)),
+      this.materials.castIron,
+    );
+    baseFoot.position.y = 0.009;
+    baseFoot.castShadow = true;
+
+    const waist = new THREE.Mesh(
+      this.track(new THREE.BoxGeometry(0.072, 0.032, 0.062)),
+      this.materials.castIron,
+    );
+    waist.position.y = 0.033;
+    waist.castShadow = true;
+
+    const face = new THREE.Mesh(
+      this.track(new THREE.BoxGeometry(0.128, 0.022, 0.078)),
+      this.materials.mildSteel,
+    );
+    face.position.set(0.01, 0.058, 0);
+    face.castShadow = true;
+    face.receiveShadow = true;
+
+    // Classic tapered conical anvil horn
+    const horn = new THREE.Mesh(
+      this.track(new THREE.ConeGeometry(0.028, 0.072, 16)),
       this.materials.castIronDarkPlate,
     );
-    base.position.y = 0.019;
-    base.castShadow = true;
-    base.receiveShadow = true;
+    horn.rotation.z = Math.PI / 2;
+    horn.position.set(-0.086, 0.054, 0);
+    horn.castShadow = true;
 
-    // Left & right V-shoulders
-    const shoulderGeo = this.track(new THREE.BoxGeometry(0.032, 0.022, 0.09));
-    const shL = new THREE.Mesh(shoulderGeo, this.materials.mildSteel);
-    shL.position.set(-0.038, 0.048, 0);
-    const shR = new THREE.Mesh(shoulderGeo, this.materials.mildSteel);
-    shR.position.set(0.038, 0.048, 0);
-
-    const rubberMat = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.13, 0.005, 0.11)),
-      this.materials.rubber,
-    );
-    rubberMat.position.y = 0.0025;
-
-    g.add(rubberMat, base, shL, shR);
+    g.add(baseFoot, waist, face, horn);
     return g;
   }
 
   /**
-   * Ball-Peen Hammer (4 parts: contoured hickory wood handle, forged steel head, flat face, spherical peen).
+   * Ball-Peen Hammer (matching PDF Page 4: contoured hickory handle, forged steel head, polished flat face & ball peen).
    */
   public createBallPeenHammer(): THREE.Group {
     const g = new THREE.Group();
     const handlePts = [
-      new THREE.Vector2(0.011, 0),
-      new THREE.Vector2(0.014, 0.05),
+      new THREE.Vector2(0.0115, 0),
+      new THREE.Vector2(0.0145, 0.05),
       new THREE.Vector2(0.011, 0.14),
       new THREE.Vector2(0.01, 0.22),
       new THREE.Vector2(0.013, 0.27),
       new THREE.Vector2(0, 0.275),
     ];
     const handle = new THREE.Mesh(
-      this.track(new THREE.LatheGeometry(handlePts, 12)),
+      this.track(new THREE.LatheGeometry(handlePts, 14)),
       this.materials.woodHandle,
     );
     handle.rotation.x = Math.PI / 2;
@@ -967,32 +1252,32 @@ export class ToolModelFactory {
     handle.castShadow = true;
 
     const headCore = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.018, 0.018, 0.068, 12)),
-      this.materials.castIron,
+      this.track(new THREE.CylinderGeometry(0.0185, 0.0185, 0.07, 14)),
+      this.materials.castIronDarkPlate,
     );
     headCore.rotation.z = Math.PI / 2;
     headCore.position.set(0, 0.018, 0.11);
     headCore.castShadow = true;
 
     const flatFace = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.019, 0.017, 0.018, 14)),
-      this.materials.mildSteel,
+      this.track(new THREE.CylinderGeometry(0.0195, 0.0175, 0.018, 16)),
+      this.materials.stainlessSteel,
     );
     flatFace.rotation.z = Math.PI / 2;
-    flatFace.position.set(-0.04, 0.018, 0.11);
+    flatFace.position.set(-0.041, 0.018, 0.11);
 
     const ballPeen = new THREE.Mesh(
-      this.track(new THREE.SphereGeometry(0.016, 12, 12)),
-      this.materials.mildSteel,
+      this.track(new THREE.SphereGeometry(0.0165, 14, 14)),
+      this.materials.stainlessSteel,
     );
-    ballPeen.position.set(0.042, 0.018, 0.11);
+    ballPeen.position.set(0.043, 0.018, 0.11);
 
     g.add(handle, headCore, flatFace, ballPeen);
     return g;
   }
 
   /**
-   * Clipboard / Technical Drawing / Inspection Report Sheet (3 parts: board, paper sheet, metal clip).
+   * Clipboard / Technical Drawing / Inspection Report Sheet.
    */
   public createDocumentSheet(
     type: 'drawing' | 'recording' | 'inspection',
@@ -1034,15 +1319,13 @@ export class ToolModelFactory {
   }
 
   /**
-   * Dedicated Slotted & Stepped Calibration Specimen (80 × 52 × 24 mm) for WB-02
-   * internal slot width (28.40 mm) and blind pocket depth (14.60 mm) exercises.
+   * Slotted & Stepped Calibration Specimen (80 × 52 × 24 mm) for WB-02.
    */
   public createTrainingSpecimen(): THREE.Group {
     const g = new THREE.Group();
     const steel = this.materials.stainlessSteel;
     const darkCavity = this.materials.castIronDarkPlate;
 
-    // Base plate floor under the blind pocket (9.4 mm visual height under 14.6 mm step)
     const base = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.088, 0.012, 0.056)),
       darkCavity,
@@ -1051,7 +1334,6 @@ export class ToolModelFactory {
     base.castShadow = true;
     base.receiveShadow = true;
 
-    // Left outer wall forming the internal through-slot (28.4 mm clear gap)
     const leftWall = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.022, 0.028, 0.056)),
       steel,
@@ -1060,7 +1342,6 @@ export class ToolModelFactory {
     leftWall.castShadow = true;
     leftWall.receiveShadow = true;
 
-    // Center divider bridge separating the 28.4 mm internal slot from the stepped blind pocket
     const midBridge = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.014, 0.028, 0.056)),
       steel,
@@ -1069,7 +1350,6 @@ export class ToolModelFactory {
     midBridge.castShadow = true;
     midBridge.receiveShadow = true;
 
-    // Right wall framing the stepped blind pocket
     const rightWall = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.016, 0.028, 0.056)),
       steel,
@@ -1078,7 +1358,6 @@ export class ToolModelFactory {
     rightWall.castShadow = true;
     rightWall.receiveShadow = true;
 
-    // Back tie bar keeping the slot edges crisp
     const slotBack = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.03, 0.028, 0.009)),
       steel,
@@ -1086,7 +1365,6 @@ export class ToolModelFactory {
     slotBack.position.set(-0.009, 0.014, -0.0235);
     slotBack.castShadow = true;
 
-    // Subtle brass reference strip marking the top datum rim for depth gauge seating
     const datumStrip = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.038, 0.0018, 0.005)),
       this.materials.brass,
@@ -1098,45 +1376,44 @@ export class ToolModelFactory {
   }
 
   /**
-   * Workshop Magnifying Inspection Glass (6 parts: turned wood handle, brass ferrule,
-   * stainless steel bezel ring, convex optical lens, inner retaining ring, glare rim).
+   * Magnifying Inspection Glass (matching PDF Page 5: brushed stainless handle, thick bezel ring, convex glass lens).
    */
   public createMagnifyingGlass(): THREE.Group {
     const g = new THREE.Group();
 
     const handlePts = [
       new THREE.Vector2(0.0085, 0),
-      new THREE.Vector2(0.011, 0.025),
-      new THREE.Vector2(0.012, 0.065),
-      new THREE.Vector2(0.0105, 0.095),
-      new THREE.Vector2(0.008, 0.11),
-      new THREE.Vector2(0, 0.112),
+      new THREE.Vector2(0.0105, 0.025),
+      new THREE.Vector2(0.0115, 0.068),
+      new THREE.Vector2(0.0095, 0.098),
+      new THREE.Vector2(0.0075, 0.112),
+      new THREE.Vector2(0, 0.114),
     ];
     const handle = new THREE.Mesh(
-      this.track(new THREE.LatheGeometry(handlePts, 14)),
-      this.materials.woodHandle,
+      this.track(new THREE.LatheGeometry(handlePts, 16)),
+      this.materials.stainlessSteel,
     );
     handle.rotation.x = Math.PI / 2;
     handle.position.set(0, 0.012, -0.095);
     handle.castShadow = true;
 
     const ferrule = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0095, 0.0105, 0.02, 14)),
-      this.materials.brass,
+      this.track(new THREE.CylinderGeometry(0.0095, 0.0105, 0.02, 16)),
+      this.materials.aluminium,
     );
     ferrule.rotation.x = Math.PI / 2;
     ferrule.position.set(0, 0.012, 0.016);
     ferrule.castShadow = true;
 
     const stem = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.005, 0.006, 0.024, 12)),
+      this.track(new THREE.CylinderGeometry(0.0052, 0.0062, 0.024, 14)),
       this.materials.stainlessSteel,
     );
     stem.rotation.x = Math.PI / 2;
     stem.position.set(0, 0.012, 0.036);
 
     const frameRing = new THREE.Mesh(
-      this.track(new THREE.TorusGeometry(0.044, 0.0052, 12, 32)),
+      this.track(new THREE.TorusGeometry(0.044, 0.0055, 14, 34)),
       this.materials.stainlessSteel,
     );
     frameRing.rotation.x = Math.PI / 2;
@@ -1145,13 +1422,13 @@ export class ToolModelFactory {
 
     const innerRetainer = new THREE.Mesh(
       this.track(new THREE.TorusGeometry(0.04, 0.0022, 8, 28)),
-      this.materials.brass,
+      this.materials.aluminium,
     );
     innerRetainer.rotation.x = Math.PI / 2;
     innerRetainer.position.set(0, 0.0145, 0.088);
 
     const lens = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.0405, 0.0405, 0.007, 28)),
+      this.track(new THREE.CylinderGeometry(0.0405, 0.0405, 0.0075, 30)),
       this.materials.glass,
     );
     lens.position.set(0, 0.013, 0.088);
@@ -1161,13 +1438,13 @@ export class ToolModelFactory {
   }
 
   /**
-   * Spring-Bow Outside Caliper (5 parts: spring ring, pivot boss, two curved bow legs, adjusting screw).
+   * Spring-Bow Outside Caliper (matching PDF Page 5).
    */
   public createOutsideCaliper(): THREE.Group {
     const g = new THREE.Group();
 
     const springRing = new THREE.Mesh(
-      this.track(new THREE.TorusGeometry(0.013, 0.0032, 10, 18)),
+      this.track(new THREE.TorusGeometry(0.0135, 0.0034, 10, 20)),
       this.materials.castIron,
     );
     springRing.rotation.x = Math.PI / 2;
@@ -1175,7 +1452,7 @@ export class ToolModelFactory {
     springRing.castShadow = true;
 
     const pivotBoss = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.008, 0.008, 0.009, 14)),
+      this.track(new THREE.CylinderGeometry(0.0082, 0.0082, 0.009, 14)),
       this.materials.brass,
     );
     pivotBoss.position.set(0, 0.007, -0.056);
@@ -1187,7 +1464,7 @@ export class ToolModelFactory {
       new THREE.Vector3(-0.032, 0.006, 0.074),
     ]);
     const legL = new THREE.Mesh(
-      this.track(new THREE.TubeGeometry(legCurveL, 18, 0.0034, 8, false)),
+      this.track(new THREE.TubeGeometry(legCurveL, 20, 0.0035, 8, false)),
       this.materials.stainlessSteel,
     );
     legL.name = 'outside_caliper_leg_l';
@@ -1200,7 +1477,7 @@ export class ToolModelFactory {
       new THREE.Vector3(0.032, 0.006, 0.074),
     ]);
     const legR = new THREE.Mesh(
-      this.track(new THREE.TubeGeometry(legCurveR, 18, 0.0034, 8, false)),
+      this.track(new THREE.TubeGeometry(legCurveR, 20, 0.0035, 8, false)),
       this.materials.stainlessSteel,
     );
     legR.name = 'outside_caliper_leg_r';
@@ -1214,8 +1491,8 @@ export class ToolModelFactory {
     screwBar.position.set(0, 0.007, -0.004);
 
     const thumbNut = new THREE.Mesh(
-      this.track(new THREE.CylinderGeometry(0.006, 0.006, 0.007, 12)),
-      this.materials.brass,
+      this.track(new THREE.CylinderGeometry(0.0062, 0.0062, 0.007, 14)),
+      this.knurlMat,
     );
     thumbNut.rotation.z = Math.PI / 2;
     thumbNut.position.set(0.048, 0.007, -0.004);

@@ -32,10 +32,10 @@ export class CameraController {
       PLAYER_CONFIG.spawnPosition.z,
     );
 
-    // Keep tool anchor group active while hiding all 3D hand meshes visually.
+    // Articulated dual 5-finger realistic first-person human hands attached to camera
     this.hands = new FirstPersonHands(materials);
-    this.hands.setHandMeshesVisible(false);
-    this.hands.setVisible(true);
+    this.hands.setHandMeshesVisible(true);
+    this.hands.setVisible(false); // Hidden on title screen tour
     this.camera.add(this.hands.group);
     this.handAnchor = this.hands.rightToolSocket;
 
@@ -161,8 +161,8 @@ export class CameraController {
     isInspecting = false,
     wallPullbackM = 0,
   ): void {
-    // Keep tool anchor active while hand meshes stay hidden visually.
-    this.hands.setHandMeshesVisible(false);
+    // Show realistic first-person hands holding tools in active gameplay & operations.
+    this.hands.setHandMeshesVisible(true);
     this.hands.setVisible(true);
     this.yaw = THREE.MathUtils.damp(this.yaw, this.targetYaw, 18, dt);
     this.pitch = THREE.MathUtils.damp(this.pitch, this.targetPitch, 18, dt);

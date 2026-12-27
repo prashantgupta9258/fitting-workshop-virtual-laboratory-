@@ -28,6 +28,7 @@ import { StationId, WorkshopSettings } from '../types/workshop';
 import { AudioManager } from './AudioManager';
 import { AutoTaskAnimator } from './AutoTaskAnimator';
 import { CameraController } from './CameraController';
+import { loadAndApplyGLBTools } from './GLBToolEnhancer';
 import { InputManager } from './InputManager';
 import { InteractionManager } from './InteractionManager';
 import { createMaterialLibrary, WorkshopMaterials } from './MaterialLibrary';
@@ -79,6 +80,13 @@ export class WorkshopScene {
   private autoTaskAnimator: AutoTaskAnimator;
   private visualGuidance: VisualGuidance3D;
   private particles: WorkshopParticles;
+  private cancelGLBLoad: () => void = () => {};
+  private multiCamEnabled = false;
+  private topCam = new THREE.PerspectiveCamera(36, 214 / 122, 0.04, 20);
+  private frontCam = new THREE.PerspectiveCamera(36, 214 / 122, 0.04, 20);
+  private sideCam = new THREE.PerspectiveCamera(36, 214 / 122, 0.04, 20);
+  private pipTarget = new THREE.Vector3();
+  private pipBox = new THREE.Box3();
   private smoothFocusTarget: {
     pos: { x: number; z: number };
     yaw: number;
@@ -147,6 +155,9 @@ export class WorkshopScene {
       maxAniso,
     );
     this.scene.add(this.workbenchManager.getGroup());
+
+    // Asynchronously swap in user's uploaded GLB 3D tool models (wire brush & steel rule)
+    this.cancelGLBLoad = loadAndApplyGLBTools((id) => this.objectManager.getItem(id)?.rootObject);
 
     const settings = this.simState.getSettings();
     this.cameraController = new CameraController(width / height, settings.fov, this.materials);
@@ -255,7 +266,7 @@ export class WorkshopScene {
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
       this.stepSimulation(dt, currentNow);
-      this.renderer.render(this.scene, this.cameraController.camera);
+      this.renderFrame();
 
       if (this.isSoftwareGl) {
         this.afterDraw(() => tick());
@@ -414,8 +425,21 @@ export class WorkshopScene {
       this.interactionManager.toggleInspectionCamera();
     }
     const op05ZoomSnap = this.workpieceManager.getOp05Snapshot();
+    const autoSnap = this.autoTasks.getSnapshot();
+    const autoTaskZoom =
+      autoControlling && autoSnap.active
+        ? autoSnap.activeSpec?.motionKind === 'micrometer_measure' ||
+          autoSnap.activeSpec?.motionKind === 'caliper_measure' ||
+          autoSnap.activeSpec?.motionKind === 'rule_check' ||
+          autoSnap.activeSpec?.motionKind === 'height_scribe' ||
+          autoSnap.activeSpec?.motionKind === 'punch_hammer'
+          ? 1.68
+          : 1.48
+        : 1.0;
     this.cameraController.setInspectionZoom(
-      op05ZoomSnap.inspectionCameraActive ? op05ZoomSnap.inspectionCameraZoom : 1.0,
+      op05ZoomSnap.inspectionCameraActive
+        ? op05ZoomSnap.inspectionCameraZoom
+        : autoTaskZoom,
     );
     const wheelDelta = this.inputManager.consumeWheelDelta();
     if (wheelDelta !== 0 && !autoControlling) {
@@ -889,8 +913,95 @@ export class WorkshopScene {
     this.audioManager.playLockClick(true);
   }
 
+  public setMultiCamEnabled(enabled: boolean): void {
+    this.multiCamEnabled = enabled;
+  }
+
+  public isMultiCamEnabled(): boolean {
+    return this.multiCamEnabled;
+  }
+
+  /**
+   * Renders main first-person view plus 3 synchronized inspection cameras
+   * (TOP, FRONT, SIDE) docked cleanly along the right edge when enabled.
+   */
+  private renderFrame(): void {
+    const size = new THREE.Vector2();
+    this.renderer.getSize(size);
+    const fullW = Math.max(1, size.x);
+    const fullH = Math.max(1, size.y);
+
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, fullW, fullH);
+    this.renderer.render(this.scene, this.cameraController.camera);
+
+    if (!this.multiCamEnabled || this.simState.getMode() !== 'playing') return;
+
+    // Resolve live target around active workpiece / vice contact zone
+    const wp = this.objectManager.getItem('wb01_steel_workpiece');
+    if (wp) {
+      wp.rootObject.updateWorldMatrix(true, false);
+      this.pipBox.setFromObject(wp.rootObject);
+      if (!this.pipBox.isEmpty()) {
+        this.pipBox.getCenter(this.pipTarget);
+      } else {
+        wp.rootObject.getWorldPosition(this.pipTarget);
+      }
+    } else {
+      this.pipTarget.set(-3.65, 1.0, 6.5);
+    }
+
+    const activeStation = WORKBENCH_STATIONS.find(
+      (s) => s.id === this.simState.getSnapshot().activeStationId,
+    );
+    const isLeft = activeStation ? activeStation.center.x < 0 : this.pipTarget.x < 0;
+    const facingX = isLeft ? 1 : -1;
+
+    // 1. TOP VIEW — direct overhead
+    this.topCam.position.set(this.pipTarget.x, this.pipTarget.y + 0.56, this.pipTarget.z + 0.001);
+    this.topCam.lookAt(this.pipTarget);
+
+    // 2. FRONT VIEW — looking toward the workpiece from the aisle side
+    this.frontCam.position.set(
+      this.pipTarget.x + facingX * 0.52,
+      this.pipTarget.y + 0.18,
+      this.pipTarget.z,
+    );
+    this.frontCam.lookAt(this.pipTarget);
+
+    // 3. SIDE VIEW — profile showing filing angle & contact
+    this.sideCam.position.set(
+      this.pipTarget.x + facingX * 0.08,
+      this.pipTarget.y + 0.15,
+      this.pipTarget.z + 0.5,
+    );
+    this.sideCam.lookAt(this.pipTarget);
+
+    const pipW = 214;
+    const pipH = 122;
+    const gap = 8;
+    const rightMargin = 12;
+    const topStart = 76;
+    const x = fullW - rightMargin - pipW;
+
+    this.renderer.setScissorTest(true);
+    const cams = [this.topCam, this.frontCam, this.sideCam];
+    for (let i = 0; i < cams.length; i++) {
+      const yTop = topStart + i * (pipH + gap);
+      const yBottom = fullH - yTop - pipH;
+      if (yBottom < 0 || x < 0) continue;
+      this.renderer.setViewport(x, yBottom, pipW, pipH);
+      this.renderer.setScissor(x, yBottom, pipW, pipH);
+      this.renderer.clearDepth();
+      this.renderer.render(this.scene, cams[i]);
+    }
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, fullW, fullH);
+  }
+
   public dispose(): void {
     this.disposed = true;
+    this.cancelGLBLoad();
     this.unsubOp01Surface();
     this.unsubOp02Instructor();
     this.unsubOp03Surface();

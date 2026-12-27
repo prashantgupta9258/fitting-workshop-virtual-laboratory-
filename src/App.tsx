@@ -7,8 +7,9 @@ import { InspectionPanel } from './components/InspectionPanel';
 import { LayoutPanel } from './components/LayoutPanel';
 import { MarkingPanel } from './components/MarkingPanel';
 import { MeasurementPanel } from './components/MeasurementPanel';
-import { ActiveModalType, Modals } from './components/Modals';
+import { Modals, ActiveModalType } from './components/Modals';
 import { MobileControls } from './components/MobileControls';
+import { MultiCameraOverlay } from './components/MultiCameraOverlay';
 import { Op03ReportModal } from './components/Op03ReportModal';
 import { Op04ReportModal } from './components/Op04ReportModal';
 import { PracticalAssessmentModal } from './components/PracticalAssessmentModal';
@@ -78,6 +79,7 @@ export default function App() {
     safetyRef.current!.getSnapshot(),
   );
   const [showSafetyWalkthrough, setShowSafetyWalkthrough] = useState(false);
+  const [multiCamOpen, setMultiCamOpen] = useState(false);
   const [markingInitialTab, setMarkingInitialTab] = useState<'dye' | 'gauges' | 'scribe' | undefined>(undefined);
   const [layoutInitialTab, setLayoutInitialTab] = useState<'setup' | 'lines' | 'divider' | 'punch' | undefined>(undefined);
   const centerFindingRef = useRef<CenterFindingState | null>(null);
@@ -248,6 +250,25 @@ export default function App() {
     showAssessmentReport ||
     showTaskPanel ||
     showSafetyWalkthrough;
+
+  // Keep Three.js synchronized 3-Cam scissor views in sync with UI toggle & C key
+  useEffect(() => {
+    sceneRef.current?.setMultiCamEnabled(
+      multiCamOpen && !anyOverlayOpen && !snapshot.isCloseInspecting,
+    );
+  }, [multiCamOpen, anyOverlayOpen, snapshot.isCloseInspecting]);
+
+  useEffect(() => {
+    const onCamKey = (e: KeyboardEvent) => {
+      if (e.code === 'KeyC' && simStateRef.current?.getMode() === 'playing' && !e.repeat) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        setMultiCamOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onCamKey);
+    return () => window.removeEventListener('keydown', onCamKey);
+  }, []);
 
   useEffect(() => {
     if (!anyOverlayOpen) return;
@@ -481,7 +502,14 @@ export default function App() {
               setShowSafetyWalkthrough((prev) => !prev);
             }}
             safetyReviewOpen={showSafetyWalkthrough}
+            onToggleMultiCam={() => setMultiCamOpen((prev) => !prev)}
+            multiCamOpen={multiCamOpen}
             onSelectOp={(opId) => sceneRef.current?.setInstructorOp(opId)}
+          />
+
+          <MultiCameraOverlay
+            visible={multiCamOpen && !anyOverlayOpen && !snapshot.isCloseInspecting}
+            onClose={() => setMultiCamOpen(false)}
           />
 
           {showSafetyWalkthrough && (
