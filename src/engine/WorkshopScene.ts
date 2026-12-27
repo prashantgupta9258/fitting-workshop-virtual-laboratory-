@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { WorkpieceEdgeId } from '../config/operation01Config';
 import {
   MeasurementFeatureId,
@@ -91,6 +97,9 @@ export class WorkshopScene {
   private fpsEl: HTMLDivElement | null = null;
   private fpsAccumSec = 0;
   private fpsFrames = 0;
+  private composer: EffectComposer | null = null;
+  private planarReflector: Reflector | null = null;
+  private usePostFx = false;
   private smoothFocusTarget: {
     pos: { x: number; z: number };
     yaw: number;
@@ -134,7 +143,8 @@ export class WorkshopScene {
     );
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type =
+      !this.isSoftwareGl && !isTouch ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 
     const canvas = this.renderer.domElement;
     canvas.style.display = 'block';
@@ -235,12 +245,82 @@ export class WorkshopScene {
     this.unsubOp05Instructor = this.workpieceManager.op05.subscribe(syncInstructorOnly);
     this.syncInstructor();
 
+    // 4. Subtle real-time planar reflection on WB-03 lapped cast-iron Surface Plate (desktop GPU only)
+    if (!this.isSoftwareGl && !isTouch) {
+      const refGeo = new THREE.PlaneGeometry(0.58, 0.46);
+      const reflector = new Reflector(refGeo, {
+        clipBias: 0.004,
+        textureWidth: 256,
+        textureHeight: 256,
+        color: 0x3b4148,
+      });
+      reflector.rotation.x = -Math.PI / 2;
+      reflector.position.set(-3.65, 1.006, 0.0);
+      this.scene.add(reflector);
+      this.planarReflector = reflector;
+    }
+
+    // 7. Color Grading + 9. Emissive Bloom via EffectComposer (desktop GPU only for 150+ FPS on mobile!)
+    this.usePostFx = !this.isSoftwareGl && !isTouch;
+    if (this.usePostFx) {
+      const composer = new EffectComposer(this.renderer);
+      composer.addPass(new RenderPass(this.scene, this.cameraController.camera));
+
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        0.22, // subtle glowing fluorescent tubes & punch sparks
+        0.45,
+        0.92,
+      );
+      composer.addPass(bloomPass);
+
+      const colorGradeShader = {
+        uniforms: {
+          tDiffuse: { value: null },
+          uWarmth: { value: 0.035 },
+          uContrast: { value: 1.05 },
+          uVignette: { value: 0.22 },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D tDiffuse;
+          uniform float uWarmth;
+          uniform float uContrast;
+          uniform float uVignette;
+          varying vec2 vUv;
+          void main() {
+            vec4 tex = texture2D(tDiffuse, vUv);
+            vec3 c = tex.rgb;
+            // Subtle warm golden-hour highlight & cool charcoal shadow contrast
+            c = (c - 0.5) * uContrast + 0.5;
+            c.r += uWarmth * (c.r * 0.8 + 0.2);
+            c.b -= uWarmth * 0.45 * (1.0 - c.b);
+            // Gentle cinematic vignette
+            vec2 d = vUv - 0.5;
+            float vig = 1.0 - dot(d, d) * uVignette;
+            c *= clamp(vig, 0.72, 1.0);
+            gl_FragColor = vec4(max(c, vec3(0.0)), tex.a);
+          }
+        `,
+      };
+      composer.addPass(new ShaderPass(colorGradeShader));
+      composer.addPass(new OutputPass());
+      this.composer = composer;
+    }
+
     this.resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = Math.max(entry.contentRect.width, 1);
         const h = Math.max(entry.contentRect.height, 1);
         this.cameraController.setAspect(w / h);
         this.renderer.setSize(w, h);
+        this.composer?.setSize(w, h);
       }
     });
     this.resizeObserver.observe(this.container);
@@ -958,7 +1038,11 @@ export class WorkshopScene {
 
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, fullW, fullH);
-    this.renderer.render(this.scene, this.cameraController.camera);
+    if (this.composer && !this.multiCamEnabled && this.simState.getMode() === 'playing') {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.cameraController.camera);
+    }
 
     if (!this.multiCamEnabled || this.simState.getMode() !== 'playing') return;
 
@@ -1034,6 +1118,11 @@ export class WorkshopScene {
     this.unsubOp05Instructor();
     this.visualGuidance.dispose();
     this.particles.dispose();
+    this.composer?.dispose();
+    if (this.planarReflector) {
+      this.planarReflector.geometry.dispose();
+      this.planarReflector.dispose();
+    }
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
     this.resizeObserver.disconnect();

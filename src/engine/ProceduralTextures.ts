@@ -933,3 +933,368 @@ export function createWallClockTexture(maxAnisotropy: number): THREE.CanvasTextu
 
   return finalizeTexture(canvas, true, Math.max(1, Math.min(maxAnisotropy, 8)), 1, 1);
 }
+
+export interface ToolPosterEntry {
+  icon:
+    | 'vice'
+    | 'file'
+    | 'brush'
+    | 'cloth'
+    | 'rule'
+    | 'square'
+    | 'caliper'
+    | 'micrometer'
+    | 'inside'
+    | 'depth'
+    | 'plate'
+    | 'dye'
+    | 'scriber'
+    | 'surface_gauge'
+    | 'height_gauge'
+    | 'divider'
+    | 'protractor'
+    | 'punch'
+    | 'hammer'
+    | 'anvil'
+    | 'outside_caliper'
+    | 'loupe'
+    | 'workpiece'
+    | 'round_bar'
+    | 'document'
+    | 'pad';
+  name: string;
+  detail: string;
+}
+
+function drawToolIcon(
+  ctx: CanvasRenderingContext2D,
+  icon: ToolPosterEntry['icon'],
+  cx: number,
+  cy: number,
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  switch (icon) {
+    case 'vice':
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(-30, -8, 20, 26);
+      ctx.fillRect(6, -8, 20, 26);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-36, 16, 72, 9);
+      ctx.fillRect(-10, -10, 16, 14);
+      ctx.strokeRect(-30, -8, 20, 26);
+      ctx.strokeRect(6, -8, 20, 26);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-22, 4); ctx.lineTo(-42, 4); ctx.moveTo(-42, -10); ctx.lineTo(-42, 18); ctx.stroke();
+      break;
+    case 'file':
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-14, -7, 52, 14);
+      ctx.strokeRect(-14, -7, 52, 14);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.2;
+      for (let x = -8; x < 34; x += 6) {
+        ctx.beginPath(); ctx.moveTo(x, -7); ctx.lineTo(x + 5, 7); ctx.stroke();
+      }
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(-42, -8, 24, 16);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(-18, -8, 5, 16);
+      break;
+    case 'brush':
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(-38, -6, 74, 10);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      for (let x = -2; x <= 32; x += 5) {
+        ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x + 2, 19); ctx.stroke();
+      }
+      break;
+    case 'cloth':
+      ctx.fillStyle = '#3b6998';
+      ctx.fillRect(-26, -14, 52, 28);
+      ctx.fillStyle = '#2b4f73';
+      ctx.fillRect(-22, -6, 44, 14);
+      ctx.strokeRect(-26, -14, 52, 28);
+      break;
+    case 'rule':
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-40, -9, 80, 18);
+      ctx.strokeRect(-40, -9, 80, 18);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      for (let x = -34; x <= 34; x += 6) {
+        ctx.beginPath(); ctx.moveTo(x, -9); ctx.lineTo(x, x % 12 === 0 ? 2 : -2); ctx.stroke();
+      }
+      break;
+    case 'square':
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-28, -22, 14, 44);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(-14, -22, 4, 44);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-10, -22, 42, 11);
+      ctx.strokeRect(-28, -22, 14, 44);
+      ctx.strokeRect(-10, -22, 42, 11);
+      break;
+    case 'caliper':
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-38, -5, 76, 10);
+      ctx.fillRect(-32, 5, 9, 20);
+      ctx.fillRect(-8, 5, 9, 20);
+      ctx.fillRect(-30, -18, 6, 13);
+      ctx.fillRect(-6, -18, 6, 13);
+      ctx.strokeRect(-38, -5, 76, 10);
+      break;
+    case 'micrometer':
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(-16, 4, 18, Math.PI * 0.45, Math.PI * 1.55); ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, -4, 34, 10);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(20, -7, 18, 16);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(38, -4, 6, 10);
+      break;
+    case 'inside':
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-3, -18, 6, 36);
+      ctx.fillRect(-28, 12, 56, 7);
+      ctx.strokeRect(-3, -18, 6, 36);
+      ctx.strokeRect(-28, 12, 56, 7);
+      break;
+    case 'depth':
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-30, 8, 60, 10);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-7, -20, 14, 28);
+      ctx.strokeStyle = '#475569';
+      ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(0, 26); ctx.stroke();
+      break;
+    case 'plate':
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-36, -6, 72, 16);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-32, 10, 64, 10);
+      ctx.strokeRect(-36, -6, 72, 16);
+      break;
+    case 'dye':
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(-16, -6, 32, 26);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.strokeRect(-18, -10, 36, 30);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-14, -20, 28, 10);
+      break;
+    case 'scriber':
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-34, 12); ctx.lineTo(30, -14); ctx.stroke();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(-14, 4); ctx.lineTo(12, -7); ctx.stroke();
+      break;
+    case 'surface_gauge':
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-20, 10, 40, 12);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-3, -22, 6, 34);
+      ctx.strokeStyle = '#1e293b';
+      ctx.beginPath(); ctx.moveTo(-26, -8); ctx.lineTo(28, -8); ctx.stroke();
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath(); ctx.arc(0, -8, 6, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 'height_gauge':
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-22, 12, 44, 12);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-8, -24, 10, 36);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(-10, -8, 16, 10);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(4, -5, 22, 4);
+      break;
+    case 'divider':
+      ctx.beginPath(); ctx.arc(0, -18, 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(-20, 22); ctx.moveTo(0, -12); ctx.lineTo(20, 22); ctx.stroke();
+      ctx.strokeStyle = '#d97706';
+      ctx.beginPath(); ctx.moveTo(-12, 4); ctx.lineTo(16, 4); ctx.stroke();
+      break;
+    case 'protractor':
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath(); ctx.arc(0, 6, 22, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-26, 6); ctx.lineTo(26, 6); ctx.moveTo(0, 6); ctx.lineTo(24, -18); ctx.stroke();
+      break;
+    case 'punch':
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(-34, -5, 16, 10);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-18, -5, 30, 10);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath(); ctx.moveTo(12, -5); ctx.lineTo(36, 0); ctx.lineTo(12, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      break;
+    case 'hammer':
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(-34, -3, 52, 8);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(14, -18, 12, 34);
+      ctx.beginPath(); ctx.arc(20, 16, 7, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 'anvil':
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(-36, -6); ctx.lineTo(22, -6); ctx.lineTo(22, 10);
+      ctx.lineTo(28, 20); ctx.lineTo(-22, 20); ctx.lineTo(-14, 6); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      break;
+    case 'outside_caliper':
+      ctx.beginPath(); ctx.arc(0, -18, 5, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -13); ctx.quadraticCurveTo(-30, 2, -10, 22);
+      ctx.moveTo(0, -13); ctx.quadraticCurveTo(30, 2, 10, 22);
+      ctx.stroke();
+      break;
+    case 'loupe':
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath(); ctx.arc(-6, -4, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(6, 8); ctx.lineTo(24, 24); ctx.stroke();
+      break;
+    case 'workpiece':
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-30, -14, 60, 28);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-26, -10, 52, 20);
+      ctx.strokeRect(-30, -14, 60, 28);
+      break;
+    case 'round_bar':
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-28, -10, 56, 20);
+      ctx.strokeRect(-28, -10, 56, 20);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath(); ctx.ellipse(-28, 0, 7, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      break;
+    case 'document':
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(-20, -22, 40, 44);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-16, -16, 32, 34);
+      ctx.strokeRect(-16, -16, 32, 34);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(-8, -24, 16, 6);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.6;
+      for (let ly = -8; ly <= 10; ly += 6) {
+        ctx.beginPath(); ctx.moveTo(-10, ly); ctx.lineTo(10, ly); ctx.stroke();
+      }
+      break;
+    case 'pad':
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-34, -12, 68, 24);
+      ctx.strokeStyle = '#e5a918';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-32, -10, 64, 20);
+      break;
+  }
+
+  ctx.restore();
+}
+
+/** High-resolution illustrated workshop tool chart poster texture for walls. */
+export function createToolPosterTexture(
+  title: string,
+  subtitle: string,
+  accentColor: string,
+  tools: ToolPosterEntry[],
+  maxAnisotropy: number,
+): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(1024, 768);
+
+  // Clean warm cream drafting chart paper
+  ctx.fillStyle = '#f6efe0';
+  ctx.fillRect(0, 0, 1024, 768);
+
+  // Outer charcoal border
+  ctx.strokeStyle = '#201c18';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, 1004, 748);
+
+  // Top bold header banner
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(18, 18, 988, 96);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 42px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(title, 512, 66);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.font = 'bold 19px monospace';
+  ctx.fillText(subtitle, 512, 98);
+
+  // 2-column grid of ALL illustrated tool/fixture/workpiece/doc cards (auto-scales cleanly for 8-12 items!)
+  const cols = 2;
+  const rows = Math.ceil(tools.length / cols);
+  const padX = 28;
+  const startY = 128;
+  const gapX = 18;
+  const gapY = 10;
+  const cardW = (1024 - padX * 2 - gapX) / cols;
+  const cardH = Math.min(118, (768 - startY - 36 - gapY * (rows - 1)) / rows);
+  const iconBoxW = Math.min(100, Math.max(74, cardH * 1.05));
+  const titleSize = cardH < 96 ? 17 : 19;
+  const detailSize = cardH < 96 ? 13 : 14.5;
+
+  tools.forEach((tool, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = padX + col * (cardW + gapX);
+    const y = startY + row * (cardH + gapY);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x, y, cardW, cardH);
+    ctx.strokeStyle = '#d6d3d1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, cardW, cardH);
+
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(x, y, 6, cardH);
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(x + 12, y + 8, iconBoxW, cardH - 16);
+    ctx.save();
+    ctx.translate(x + 12 + iconBoxW / 2, y + cardH / 2);
+    const iconScale = Math.min(0.92, (cardH - 20) / 72);
+    ctx.scale(iconScale, iconScale);
+    drawToolIcon(ctx, tool.icon, 0, 0);
+    ctx.restore();
+
+    const textX = x + 24 + iconBoxW;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#171411';
+    ctx.font = `bold ${titleSize}px Arial, sans-serif`;
+    ctx.fillText(tool.name, textX, y + cardH * 0.42);
+
+    ctx.fillStyle = '#57534e';
+    ctx.font = `${detailSize}px monospace`;
+    ctx.fillText(tool.detail, textX, y + cardH * 0.72);
+  });
+
+  // Footer
+  ctx.fillStyle = '#78716c';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('FITTING WORKSHOP VIRTUAL LABORATORY  ·  STANDARD TOOL REFERENCE CHART', 512, 742);
+
+  return finalizeTexture(canvas, true, Math.max(1, Math.min(maxAnisotropy, 16)), 1, 1);
+}

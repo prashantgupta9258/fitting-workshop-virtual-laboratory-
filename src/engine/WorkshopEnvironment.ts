@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { WORKBENCH_STATIONS, WORKSHOP_DIMENSIONS } from '../config/workshopConfig';
 import { WorkshopMaterials } from './MaterialLibrary';
-import { createSafetySignTexture, createWallClockTexture } from './ProceduralTextures';
+import {
+  createSafetySignTexture,
+  createToolPosterTexture,
+  createWallClockTexture,
+  ToolPosterEntry,
+} from './ProceduralTextures';
 
 export interface WorkshopEnvironmentHandle {
   group: THREE.Group;
@@ -593,6 +598,194 @@ export function buildWorkshopEnvironment(
     poster.rotation.y = s.rotY;
     group.add(poster);
   }
+
+  // 11. Complete Illustrated Operation Tool Reference Posters (ALL tools, fixtures, workpieces & docs!)
+  const toolPosters: Array<{
+    title: string;
+    subtitle: string;
+    accent: string;
+    tools: ToolPosterEntry[];
+    pos: [number, number, number];
+    rotY: number;
+  }> = [
+    {
+      title: 'OP 01 — WORKPIECE PREPARATION (11/11)',
+      subtitle: 'ALL TOOLS · FIXTURES · WORKPIECES · DISTRACTORS',
+      accent: '#b45309',
+      tools: [
+        { icon: 'vice', name: 'Bench Vice', detail: 'Clamp MS plate (60 mm)' },
+        { icon: 'anvil', name: 'Workpiece Support', detail: 'Resting base block' },
+        { icon: 'workpiece', name: 'MS Workpiece', detail: '100×60×8 mm IS 2062' },
+        { icon: 'workpiece', name: 'Short Block (Reject)', detail: '80×50×12 mm distractor' },
+        { icon: 'round_bar', name: 'Round Bar (Reject)', detail: 'Ø65×15 mm distractor' },
+        { icon: 'file', name: 'Flat Bastard File', detail: '250 mm · Rough cut' },
+        { icon: 'file', name: 'Flat Smooth File', detail: '250 mm · Finish cut' },
+        { icon: 'brush', name: 'Steel Wire Brush', detail: 'Scrub rust & scale' },
+        { icon: 'cloth', name: 'Cleaning Cloth', detail: 'Wipe oil & metal dust' },
+        { icon: 'rule', name: 'Steel Rule (300 mm)', detail: 'LC 0.5 mm · Flatness' },
+        { icon: 'square', name: 'Try Square', detail: '90° datum check' },
+      ],
+      pos: [-5.1, 2.75, -halfL + 0.19],
+      rotY: 0,
+    },
+    {
+      title: 'OP 02 — MEASURING TECHNIQUES (9/9)',
+      subtitle: 'ALL METROLOGY TOOLS · SPECIMEN · LOG SHEET',
+      accent: '#1e3a8a',
+      tools: [
+        { icon: 'rule', name: 'Precision Steel Rule', detail: 'Linear · 0.5 mm LC' },
+        { icon: 'caliper', name: 'Vernier Caliper', detail: '0.02 mm · +0.04 err' },
+        { icon: 'micrometer', name: 'Outside Micrometer', detail: '0.01 mm · Ratchet' },
+        { icon: 'inside', name: 'Inside Bore Gauge', detail: 'Slot width 28.4 mm' },
+        { icon: 'depth', name: 'Depth Micrometer', detail: 'Pocket depth 14.6 mm' },
+        { icon: 'anvil', name: 'Support Block', detail: 'Stable measuring base' },
+        { icon: 'workpiece', name: 'Slotted Specimen', detail: '80×52×24 mm test' },
+        { icon: 'workpiece', name: 'Ref Steel Block', detail: 'Secondary reference' },
+        { icon: 'document', name: 'Recording Sheet', detail: 'LAB-02 observation log' },
+      ],
+      pos: [5.1, 2.75, -halfL + 0.19],
+      rotY: 0,
+    },
+    {
+      title: 'OP 03 — SURFACE MARKING (8/8)',
+      subtitle: 'ALL MARKING TOOLS · PLATE · COATED SPECIMEN',
+      accent: '#0f766e',
+      tools: [
+        { icon: 'plate', name: 'Surface Plate', detail: 'Flat cast-iron datum' },
+        { icon: 'height_gauge', name: 'Vernier Height Gauge', detail: 'LC 0.02 mm · 25 mm' },
+        { icon: 'surface_gauge', name: 'Surface Gauge', detail: 'Layout line · 45 mm' },
+        { icon: 'dye', name: 'Prussian Blue Dye', detail: 'High-contrast coat' },
+        { icon: 'scriber', name: "Engineer's Scriber", detail: 'Baseline at 8 mm' },
+        { icon: 'rule', name: 'Steel Rule (300 mm)', detail: 'Straightedge & setup' },
+        { icon: 'cloth', name: 'Cleaning Cloth', detail: 'Wipe plate & job' },
+        { icon: 'workpiece', name: 'Ref Coated Block', detail: 'Blue-coated sample' },
+      ],
+      pos: [-4.6, 2.45, halfL - 0.19],
+      rotY: Math.PI,
+    },
+    {
+      title: 'OP 04 — LAYOUT & PUNCHING (8/8)',
+      subtitle: 'ALL LAYOUT TOOLS · ANVIL · REFERENCE BLOCK',
+      accent: '#7c2d12',
+      tools: [
+        { icon: 'square', name: 'Try Square', detail: '90° lines X=22, 78 mm' },
+        { icon: 'divider', name: 'Spring Divider', detail: 'R14 circle · R10 arc' },
+        { icon: 'protractor', name: 'Bevel Protractor', detail: '45° angular layout' },
+        { icon: 'scriber', name: 'Scriber', detail: 'Etch crisp layout lines' },
+        { icon: 'punch', name: 'Centre Punch (90°)', detail: 'Witness marks C1–C3' },
+        { icon: 'hammer', name: 'Ball-Peen Hammer', detail: 'Controlled punch strike' },
+        { icon: 'anvil', name: 'Horn Anvil Block', detail: 'Rigid punching support' },
+        { icon: 'workpiece', name: 'Ref Layout Block', detail: 'Completed reference' },
+      ],
+      pos: [4.6, 2.45, halfL - 0.19],
+      rotY: Math.PI,
+    },
+    {
+      title: 'OP 05 — FINAL INSPECTION & QA (10/10)',
+      subtitle: 'ALL QA TOOLS · PAD · DRAWING · LAB-05 REPORT',
+      accent: '#14532d',
+      tools: [
+        { icon: 'pad', name: 'Inspection Table Pad', detail: 'Protective flat surface' },
+        { icon: 'workpiece', name: 'Master Specimen', detail: 'Reference comparison' },
+        { icon: 'rule', name: 'Steel Rule', detail: 'Quick overall check' },
+        { icon: 'caliper', name: 'Vernier Caliper', detail: '100×60×8 mm verify' },
+        { icon: 'outside_caliper', name: 'Outside Caliper', detail: 'Comparative fit check' },
+        { icon: 'square', name: 'Try Square', detail: '90° layout verify' },
+        { icon: 'protractor', name: 'Inspection Protractor', detail: '45° angle verify' },
+        { icon: 'loupe', name: 'Magnifying Glass', detail: '3.5× crater & line QA' },
+        { icon: 'document', name: 'Technical Drawing', detail: 'DWG-01 tolerances' },
+        { icon: 'document', name: 'Inspection Report', detail: 'LAB-05 QA sign-off' },
+      ],
+      pos: [0, 3.85, halfL - 0.19],
+      rotY: Math.PI,
+    },
+  ];
+
+  const toolPosterGeo = trackGeo(new THREE.PlaneGeometry(2.35, 1.76));
+  const toolFrameGeo = trackGeo(new THREE.BoxGeometry(2.47, 1.88, 0.05));
+  for (const tp of toolPosters) {
+    const tex = createToolPosterTexture(tp.title, tp.subtitle, tp.accent, tp.tools, maxAnisotropy);
+    extraTextures.push(tex);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: tex,
+      roughness: 0.62,
+      metalness: 0.02,
+    });
+    extraMaterials.push(mat);
+
+    const frame = new THREE.Mesh(toolFrameGeo, materials.paintedMetalDarkSlate);
+    frame.position.set(tp.pos[0], tp.pos[1], tp.pos[2] + (tp.rotY === 0 ? -0.02 : 0.02));
+    frame.rotation.y = tp.rotY;
+    group.add(frame);
+
+    const mesh = new THREE.Mesh(toolPosterGeo, mat);
+    mesh.position.set(...tp.pos);
+    mesh.rotation.y = tp.rotY;
+    group.add(mesh);
+  }
+
+  // 12. Procedural Instancing (2 single-draw-call InstancedMesh systems for rich grounded realism!)
+  const dummy = new THREE.Object3D();
+
+  // 12A. Scattered metallic floor shavings / swarf chips near workbenches, pillar drill & bench grinder
+  const chipGeo = trackGeo(new THREE.BoxGeometry(0.018, 0.004, 0.008));
+  const chipCount = 120;
+  const chipInst = new THREE.InstancedMesh(chipGeo, materials.mildSteel, chipCount);
+  chipInst.name = 'InstancedFloorSwarf';
+  for (let i = 0; i < chipCount; i++) {
+    const cluster = i % 7;
+    let cx = 0;
+    let cz = 0;
+    if (cluster < 5) {
+      const st = WORKBENCH_STATIONS[cluster];
+      cx = st.center.x + (st.center.x < 0 ? 0.85 : -0.85);
+      cz = st.center.z;
+    } else if (cluster === 5) {
+      cx = 5.1;
+      cz = -12.3; // pillar drill
+    } else {
+      cx = 6.7;
+      cz = 8.4; // bench grinder
+    }
+    const seedA = Math.sin(i * 12.9898) * 43758.5453;
+    const seedB = Math.sin(i * 78.233) * 43758.5453;
+    const rA = seedA - Math.floor(seedA);
+    const rB = seedB - Math.floor(seedB);
+    dummy.position.set(cx + (rA - 0.5) * 1.3, 0.0025, cz + (rB - 0.5) * 1.9);
+    dummy.rotation.set(0, rA * Math.PI * 2, 0);
+    const sc = 0.65 + rB * 0.9;
+    dummy.scale.set(sc, 1, sc);
+    dummy.updateMatrix();
+    chipInst.setMatrixAt(i, dummy.matrix);
+  }
+  chipInst.instanceMatrix.needsUpdate = true;
+  group.add(chipInst);
+
+  // 12B. Overhead steel rafter structural hex bolts/rivets (1 draw call!)
+  const boltGeo = trackGeo(new THREE.CylinderGeometry(0.016, 0.016, 0.032, 6));
+  const boltZs = [-10, -5, 0, 5, 10];
+  const boltXs = [-7, -5, -3, -1, 1, 3, 5, 7];
+  const boltInst = new THREE.InstancedMesh(
+    boltGeo,
+    materials.stainlessSteel,
+    boltZs.length * boltXs.length * 2,
+  );
+  boltInst.name = 'InstancedRafterBolts';
+  let bIdx = 0;
+  for (const bz of boltZs) {
+    for (const bx of boltXs) {
+      for (const side of [-0.11, 0.11]) {
+        dummy.position.set(bx, height - 0.39, bz + side);
+        dummy.rotation.set(Math.PI / 2, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        boltInst.setMatrixAt(bIdx++, dummy.matrix);
+      }
+    }
+  }
+  boltInst.instanceMatrix.needsUpdate = true;
+  group.add(boltInst);
 
   return {
     group,
