@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Production builds
+dist/
+dist-ssr/
+build/
+
+# Test & tooling caches
+coverage/
+*.tsbuildinfo
+
+# Deployment & AI Studio local artifacts
+.vercel/
+.aistudio/
+public/assets/aistudio/
+
+# Local environment files
+.env*
+!.env.example
+*.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
