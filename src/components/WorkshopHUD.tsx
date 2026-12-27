@@ -192,73 +192,17 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
 
   return (
     <div className="fixed inset-0 z-10 pointer-events-none overflow-hidden">
-      {/* Top Perimeter Clusters — warm charcoal + amber simulator framing */}
+      {/* Top Perimeter Clusters — clean minimal HUD leaving 3D workshop wide open */}
       <div className="flex items-start justify-between p-2.5 sm:p-4 gap-3">
-        {/* Top-Left: Active Station & 5-Bench Practical Progress */}
-        <div
-          className="px-3 py-2 rounded border-l-4 border-l-[#e5a918] border border-amber-900/50 text-amber-50 max-w-[230px] sm:max-w-xs"
-          style={{ backgroundColor: 'rgba(19, 17, 15, 0.88)' }}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#e5a918] whitespace-nowrap">
-              Location
-            </span>
-            <span className="text-[10px] font-mono tabular-nums text-stone-300 whitespace-nowrap">
-              Stations {visitedCount}/5
-            </span>
-          </div>
-          <div
-            data-testid="hud-station-name"
-            className="text-xs sm:text-sm font-semibold text-amber-50 truncate mt-0.5"
-          >
-            {snapshot.activeStationLabel}
-          </div>
-
-          <div className="mt-1.5 grid grid-cols-5 gap-1" aria-label="Station visit progress">
-            {WORKBENCH_STATIONS.map((st) => {
-              const visited = snapshot.visitedStations.includes(st.id);
-              const current = snapshot.activeStationId === st.id;
-              return (
-                <div
-                  key={st.id}
-                  title={st.title}
-                  className="flex flex-col items-center gap-0.5"
-                >
-                  <div
-                    className={`h-1 w-full rounded-xs transition-colors ${
-                      current
-                        ? 'bg-[#e5a918]'
-                        : visited
-                          ? 'bg-emerald-500'
-                          : 'bg-stone-700'
-                    }`}
-                  />
-                  <span className="text-[9px] font-mono tabular-nums text-stone-400">
-                    {st.code}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Top-Center: Unified Operation 01–05 Live Instructor Card */}
+        {/* Bottom-Center: Compact Action Bar (Location & bulky task-to-do card removed) */}
         {(op01 || op02 || op03 || op04 || op05) && !snapshot.isCloseInspecting && (
           <div
             data-testid={`${activeOp}-instructor-card`}
-            className={`pointer-events-auto flex-1 min-w-0 ${
-              isMobile ? 'max-w-[440px] px-2.5 py-1.5' : 'max-w-xl px-3.5 py-2'
-            } rounded border ${
-              isCurrentDone
-                ? 'border-emerald-500/80'
-                : currentError
-                  ? 'border-amber-500/80'
-                  : 'border-amber-800/60'
-            } text-amber-50`}
+            className="pointer-events-auto fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-1.5 rounded border border-amber-800/50 text-amber-50 shadow-xl max-w-[calc(100vw-24px)]"
             style={{ backgroundColor: 'rgba(19, 17, 15, 0.90)' }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <div className="hidden items-center gap-1.5 min-w-0 shrink-0">
                 {isCurrentDone ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
@@ -338,24 +282,7 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                   <span>3-CAM</span>
                 </button>
 
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  data-testid="toggle-instructor-btn"
-                  title="Open Virtual Workshop Instructor (3D Demo, Safety Check, Report)"
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onToggleInstructor();
-                  }}
-                  className={`px-1.5 py-0.5 rounded border text-[9px] font-mono flex items-center gap-0.5 cursor-pointer whitespace-nowrap ${
-                    instructorOpen
-                      ? 'border-amber-400 bg-amber-900/80 text-amber-100'
-                      : 'border-amber-600/80 bg-amber-950/60 text-amber-200 hover:border-amber-300'
-                  }`}
-                >
-                  <GraduationCap className="w-2.5 h-2.5 text-[#e5a918]" />
-                  <span>COACH</span>
-                </button>
+                {/* COACH toggle removed per user request */}
 
                 <button
                   type="button"
@@ -509,9 +436,7 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
 
             <div
               data-testid={`${activeOp}-instructor-msg`}
-              className={`${
-                isMobile ? 'text-[10px] leading-tight line-clamp-2' : 'text-[11px] leading-snug'
-              } text-stone-100 mt-0.5`}
+              className="hidden"
             >
               {currentMsg}
             </div>

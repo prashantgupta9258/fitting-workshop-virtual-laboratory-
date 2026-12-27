@@ -37,11 +37,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       className="fixed inset-0 z-20 flex flex-col justify-between px-4 py-4 md:p-10 lg:p-12 overflow-hidden pointer-events-none"
       style={{
         background:
-          'linear-gradient(270deg, rgba(16,14,12,0.88) 0%, rgba(18,16,13,0.58) 42%, rgba(18,16,13,0.14) 100%)',
+          'linear-gradient(90deg, rgba(16,14,12,0.90) 0%, rgba(18,16,13,0.60) 42%, rgba(18,16,13,0.12) 100%)',
       }}
     >
-      {/* Clean Right-Aligned Title Lockup — leaves 3D sunlit workshop wide open */}
-      <div className="my-auto ml-auto max-w-[330px] sm:max-w-md lg:max-w-lg pointer-events-auto">
+      {/* Clean Left-Aligned Title Lockup — keeps right side of sunlit 3D workshop open */}
+      <div className="my-auto mr-auto max-w-[330px] sm:max-w-md lg:max-w-lg pointer-events-auto">
         <div className="mb-3 md:mb-5 flex items-center gap-3">
           <svg
             viewBox="0 0 64 64"
@@ -163,7 +163,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </div>
 
       {/* Bottom Safe-Margin Flat Control Hint Line */}
-      <div className="ml-auto text-[11px] font-mono text-stone-300/90 tracking-wide truncate max-w-[80vw]">
+      <div className="mr-auto text-[11px] font-mono text-stone-300/90 tracking-wide truncate max-w-[80vw]">
         WASD Move &nbsp;·&nbsp; Mouse / Touch Look &nbsp;·&nbsp; E Inspect &nbsp;·&nbsp; LMB / RMB Tool Action &nbsp;·&nbsp; Esc Pause
       </div>
     </div>

@@ -16,11 +16,13 @@ import { PracticalAssessmentModal } from './components/PracticalAssessmentModal'
 import { RecordSheetModal } from './components/RecordSheetModal';
 import { SafetyBriefingModal } from './components/SafetyBriefingModal';
 import { SafetyWalkthroughOverlay } from './components/SafetyWalkthroughOverlay';
+import { TaskOutcomeCard } from './components/TaskOutcomeCard';
 import { TitleScreen } from './components/TitleScreen';
 import { VirtualInstructorCard } from './components/VirtualInstructorCard';
 import { WorkAreaTaskPanel } from './components/WorkAreaTaskPanel';
 import { WorkshopHUD } from './components/WorkshopHUD';
 import { CoreOperationId } from './config/coreOperationsConfig';
+import { AUTO_TASKS } from './config/autoTaskConfig';
 import { MeasurementInstrumentId } from './config/operation02Config';
 import { MANDATORY_SAFETY_PRECAUTIONS } from './config/safetyPrecautionsConfig';
 import { InputManager } from './engine/InputManager';
@@ -65,12 +67,14 @@ export default function App() {
   const [showCoreOps, setShowCoreOps] = useState(false);
   const [showCenterFinding, setShowCenterFinding] = useState(false);
   const [instructorSnap, setInstructorSnap] = useState<VirtualInstructorSnapshot | null>(null);
-  const [showInstructorCard, setShowInstructorCard] = useState(true);
+  const [showInstructorCard, setShowInstructorCard] = useState(false);
   const [showSafetyBriefing, setShowSafetyBriefing] = useState(false);
   const [showAssessmentReport, setShowAssessmentReport] = useState(false);
   const [showTaskPanel, setShowTaskPanel] = useState(false);
   const [taskPanelStationId, setTaskPanelStationId] = useState<StationId>('workbench_01');
   const [autoTaskSnap, setAutoTaskSnap] = useState<AutoTaskSnapshot | null>(null);
+  const [outcomeTaskId, setOutcomeTaskId] = useState<string | null>(null);
+  const lastOutcomeAtRef = useRef<number>(0);
   const safetyRef = useRef<SafetyChecklistState | null>(null);
   if (!safetyRef.current) {
     safetyRef.current = new SafetyChecklistState(true);
@@ -127,8 +131,26 @@ export default function App() {
     const unsubscribeInstructor = scene.subscribeInstructor((nextInst) => {
       setInstructorSnap(nextInst);
     });
+    let initialAutoTaskHydrated = false;
     const unsubscribeAutoTasks = scene.subscribeAutoTasks((nextTasks) => {
       setAutoTaskSnap(nextTasks);
+      let newestId: string | null = null;
+      let newestAt = lastOutcomeAtRef.current;
+      for (const [tid, rec] of Object.entries(nextTasks.records)) {
+        if (rec.completedAt && rec.completedAt > newestAt) {
+          newestAt = rec.completedAt;
+          newestId = tid;
+        }
+      }
+      if (!initialAutoTaskHydrated) {
+        initialAutoTaskHydrated = true;
+        lastOutcomeAtRef.current = newestAt;
+        return;
+      }
+      if (newestId && newestAt > lastOutcomeAtRef.current) {
+        lastOutcomeAtRef.current = newestAt;
+        setOutcomeTaskId(newestId);
+      }
     });
     const unsubscribeCf = centerFindingRef.current!.subscribe(() => {
       setCenterFinding(centerFindingRef.current!.getSnapshot());
@@ -251,12 +273,30 @@ export default function App() {
     showTaskPanel ||
     showSafetyWalkthrough;
 
-  // Keep Three.js synchronized 3-Cam scissor views in sync with UI toggle & C key
+  // Auto-open 3-Cam (TOP/FRONT/SIDE) on the left whenever any Work Area task is running!
+  // Safe to display alongside the right-docked Task Panel (zero overlap).
+  const isAutoTaskActive = Boolean(autoTaskSnap?.active);
+  const nonTaskOverlayOpen =
+    Boolean(activeMeasurement) ||
+    showRecordSheet ||
+    showMarkingPanel ||
+    showOp03Report ||
+    showLayoutPanel ||
+    showOp04Report ||
+    showInspectionPanel ||
+    showFinalReport ||
+    showCoreOps ||
+    showCenterFinding ||
+    showSafetyBriefing ||
+    showAssessmentReport ||
+    showSafetyWalkthrough;
+  const effectiveMultiCam =
+    (multiCamOpen || isAutoTaskActive) && !nonTaskOverlayOpen && !snapshot.isCloseInspecting;
+
+  // Keep Three.js synchronized 3-Cam scissor views in sync with UI toggle, active task & C key
   useEffect(() => {
-    sceneRef.current?.setMultiCamEnabled(
-      multiCamOpen && !anyOverlayOpen && !snapshot.isCloseInspecting,
-    );
-  }, [multiCamOpen, anyOverlayOpen, snapshot.isCloseInspecting]);
+    sceneRef.current?.setMultiCamEnabled(effectiveMultiCam);
+  }, [effectiveMultiCam]);
 
   useEffect(() => {
     const onCamKey = (e: KeyboardEvent) => {
@@ -503,14 +543,58 @@ export default function App() {
             }}
             safetyReviewOpen={showSafetyWalkthrough}
             onToggleMultiCam={() => setMultiCamOpen((prev) => !prev)}
-            multiCamOpen={multiCamOpen}
+            multiCamOpen={multiCamOpen || isAutoTaskActive}
             onSelectOp={(opId) => sceneRef.current?.setInstructorOp(opId)}
           />
 
           <MultiCameraOverlay
-            visible={multiCamOpen && !anyOverlayOpen && !snapshot.isCloseInspecting}
+            visible={effectiveMultiCam}
             onClose={() => setMultiCamOpen(false)}
           />
+
+          {outcomeTaskId && autoTaskSnap?.records[outcomeTaskId] && !autoTaskSnap.active && (() => {
+            const doneSpec = AUTO_TASKS.find((t) => t.id === outcomeTaskId);
+            const benchTasks = doneSpec ? AUTO_TASKS.filter((t) => t.stationId === doneSpec.stationId) : [];
+            const completedOnBench = benchTasks.filter(
+              (t) => autoTaskSnap.records[t.id]?.status === 'completed',
+            ).length;
+            const nextTask = doneSpec
+              ? AUTO_TASKS.find(
+                  (t) =>
+                    t.id !== doneSpec.id &&
+                    autoTaskSnap.records[t.id]?.status !== 'completed' &&
+                    t.dependsOnTaskIds.every(
+                      (dep) => autoTaskSnap.records[dep]?.status === 'completed',
+                    ),
+                ) ?? null
+              : null;
+            return (
+              <TaskOutcomeCard
+                taskId={outcomeTaskId}
+                record={autoTaskSnap.records[outcomeTaskId]}
+                completedOnBench={completedOnBench}
+                totalOnBench={benchTasks.length}
+                nextTask={nextTask}
+                isMobile={snapshot.platform === 'mobile'}
+                onNextTask={(tid) => {
+                  const nextSpec = AUTO_TASKS.find((t) => t.id === tid);
+                  setOutcomeTaskId(null);
+                  if (nextSpec) setTaskPanelStationId(nextSpec.stationId);
+                  sceneRef.current?.startAutoTask(tid);
+                }}
+                onReplay={(tid) => {
+                  setOutcomeTaskId(null);
+                  sceneRef.current?.replayAutoTask(tid);
+                }}
+                onOpenTasks={() => {
+                  if (doneSpec) setTaskPanelStationId(doneSpec.stationId);
+                  setOutcomeTaskId(null);
+                  setShowTaskPanel(true);
+                }}
+                onClose={() => setOutcomeTaskId(null)}
+              />
+            );
+          })()}
 
           {showSafetyWalkthrough && (
             <SafetyWalkthroughOverlay
@@ -770,28 +854,7 @@ export default function App() {
             />
           )}
 
-          {instructorSnap &&
-            showInstructorCard &&
-            !anyOverlayOpen &&
-            !snapshot.isCloseInspecting &&
-            !snapshot.inspectedDetail && (
-              <VirtualInstructorCard
-                instructor={instructorSnap}
-                isMobile={snapshot.platform === 'mobile'}
-                onStartDemo={() => sceneRef.current?.triggerInstructorDemo()}
-                onStopDemo={() => sceneRef.current?.stopInstructorDemo()}
-                onGoToBench={() => sceneRef.current?.focusWorkbench(instructorSnap.stationId as StationId)}
-                onOpenSafety={() => {
-                  if (document.pointerLockElement) document.exitPointerLock?.();
-                  setShowSafetyBriefing(true);
-                }}
-                onOpenReport={() => {
-                  if (document.pointerLockElement) document.exitPointerLock?.();
-                  setShowAssessmentReport(true);
-                }}
-                onClose={() => setShowInstructorCard(false)}
-              />
-            )}
+          {/* VirtualInstructorCard removed per user request for a cleaner 3D viewport */}
 
           {showSafetyBriefing && instructorSnap && (
             <SafetyBriefingModal

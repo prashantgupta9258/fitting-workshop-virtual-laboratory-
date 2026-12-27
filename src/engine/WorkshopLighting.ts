@@ -40,7 +40,10 @@ export function setupWorkshopLighting(
   scene.add(sunLight.target);
 
   sunLight.castShadow = !isSoftwareGl;
-  sunLight.shadow.mapSize.set(isSoftwareGl ? 1024 : 2048, isSoftwareGl ? 1024 : 2048);
+  const isTouchDevice =
+    typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  const shadowSize = isSoftwareGl || isTouchDevice ? 1024 : 1536;
+  sunLight.shadow.mapSize.set(shadowSize, shadowSize);
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 40;
   sunLight.shadow.camera.left = -14;
@@ -49,7 +52,7 @@ export function setupWorkshopLighting(
   sunLight.shadow.camera.bottom = -17;
   sunLight.shadow.bias = -0.00035;
   sunLight.shadow.normalBias = 0.022;
-  sunLight.shadow.radius = 2.4;
+  sunLight.shadow.radius = 2.0;
   scene.add(sunLight);
 
   // Cool sky counter-rim light from east side so steel tools & edges catch crisp dual-tone highlights
@@ -114,30 +117,22 @@ export function setupWorkshopLighting(
     scene.add(patch);
   }
 
-  // Zero-GC floating soft circular sunlit dust motes drifting across the workshop air
-  const moteCount = isSoftwareGl ? 100 : 220;
+  // Zero-GC floating soft circular sunlit dust motes (moved via group transform — zero per-frame GPU buffer upload!)
+  const moteCount = isSoftwareGl || isTouchDevice ? 90 : 150;
   const motePos = new Float32Array(moteCount * 3);
-  const moteBaseY = new Float32Array(moteCount);
-  const motePhase = new Float32Array(moteCount);
   for (let i = 0; i < moteCount; i++) {
-    const x = (((i * 73) % 100) / 100 - 0.5) * 13.5;
-    const y = 0.65 + (((i * 41) % 100) / 100) * 3.85;
-    const z = (((i * 97) % 100) / 100 - 0.5) * 24;
-    motePos[i * 3] = x;
-    motePos[i * 3 + 1] = y;
-    motePos[i * 3 + 2] = z;
-    moteBaseY[i] = y;
-    motePhase[i] = (i * 1.37) % (Math.PI * 2);
+    motePos[i * 3] = (((i * 73) % 100) / 100 - 0.5) * 13.5;
+    motePos[i * 3 + 1] = 0.65 + (((i * 41) % 100) / 100) * 3.85;
+    motePos[i * 3 + 2] = (((i * 97) % 100) / 100 - 0.5) * 24;
   }
   const moteGeo = new THREE.BufferGeometry();
-  const moteAttr = new THREE.BufferAttribute(motePos, 3);
-  moteGeo.setAttribute('position', moteAttr);
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
   const moteMat = new THREE.PointsMaterial({
     color: 0xffecc4,
     map: textures.softMoteTexture,
     size: 0.048,
     transparent: true,
-    opacity: 0.52,
+    opacity: 0.5,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     sizeAttenuation: true,
@@ -153,17 +148,9 @@ export function setupWorkshopLighting(
     bayLights,
     updateAtmosphere: (dt: number) => {
       moteTime += dt;
-      // Gentle individual floating drift for natural sun-filled shop air
-      const arr = moteAttr.array as Float32Array;
-      for (let i = 0; i < moteCount; i++) {
-        const ph = motePhase[i];
-        arr[i * 3 + 1] = moteBaseY[i] + Math.sin(moteTime * 0.45 + ph) * 0.09;
-      }
-      moteAttr.needsUpdate = true;
-      motes.position.x = Math.cos(moteTime * 0.18) * 0.14;
-
-      // Subtle atmospheric shimmer in sunbeams
-      beamMat.opacity = (isSoftwareGl ? 0.028 : 0.048) + Math.sin(moteTime * 0.55) * 0.006;
+      motes.position.y = Math.sin(moteTime * 0.45) * 0.085;
+      motes.position.x = Math.cos(moteTime * 0.2) * 0.14;
+      beamMat.opacity = (isSoftwareGl ? 0.028 : 0.048) + Math.sin(moteTime * 0.55) * 0.005;
     },
     setShadowsEnabled: (enabled: boolean) => {
       const active = enabled && !isSoftwareGl;

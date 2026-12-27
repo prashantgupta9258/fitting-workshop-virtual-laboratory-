@@ -25,7 +25,7 @@ export const MultiCameraOverlay: React.FC<MultiCameraOverlayProps> = ({
   return (
     <div
       data-testid="multi-cam-overlay"
-      className="fixed right-3 top-[76px] z-20 flex flex-col gap-2 pointer-events-none select-none"
+      className="fixed left-3 top-[76px] z-20 flex flex-col gap-2 pointer-events-none select-none"
       style={{ width: 214 }}
     >
       {VIEWS.map((v, idx) => (

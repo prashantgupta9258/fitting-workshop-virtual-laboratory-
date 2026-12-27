@@ -87,6 +87,10 @@ export class WorkshopScene {
   private sideCam = new THREE.PerspectiveCamera(36, 214 / 122, 0.04, 20);
   private pipTarget = new THREE.Vector3();
   private pipBox = new THREE.Box3();
+  private sizeScratch = new THREE.Vector2();
+  private fpsEl: HTMLDivElement | null = null;
+  private fpsAccumSec = 0;
+  private fpsFrames = 0;
   private smoothFocusTarget: {
     pos: { x: number; z: number };
     yaw: number;
@@ -113,19 +117,24 @@ export class WorkshopScene {
     const width = Math.max(container.clientWidth || window.innerWidth, 1);
     const height = Math.max(container.clientHeight || window.innerHeight, 1);
 
+    const isTouch =
+      typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: !this.isSoftwareGl && !isTouch,
       powerPreference: 'high-performance',
+      stencil: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
     this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2),
+      this.isSoftwareGl
+        ? 1
+        : Math.min(window.devicePixelRatio || 1, isTouch ? 1.25 : 1.5),
     );
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const canvas = this.renderer.domElement;
     canvas.style.display = 'block';
@@ -133,6 +142,14 @@ export class WorkshopScene {
     canvas.style.height = '100%';
     canvas.dataset.testid = 'workshop-canvas';
     container.appendChild(canvas);
+
+    // Lightweight zero-React-render live FPS badge (bottom-left corner)
+    const fpsBadge = document.createElement('div');
+    fpsBadge.textContent = '-- FPS';
+    fpsBadge.style.cssText =
+      'position:absolute;left:10px;bottom:8px;z-index:25;pointer-events:none;font:600 10px/1 monospace;color:#fef3c7;background:rgba(16,14,12,0.72);border:1px solid rgba(229,169,24,0.45);border-radius:4px;padding:3px 6px;letter-spacing:0.06em;';
+    container.appendChild(fpsBadge);
+    this.fpsEl = fpsBadge;
 
     this.scene = new THREE.Scene();
 
@@ -267,6 +284,15 @@ export class WorkshopScene {
 
       this.stepSimulation(dt, currentNow);
       this.renderFrame();
+
+      this.fpsAccumSec += rawDt > 0 ? Math.min(rawDt, 0.25) : 0.016;
+      this.fpsFrames += 1;
+      if (this.fpsAccumSec >= 0.45) {
+        const fps = Math.round(this.fpsFrames / this.fpsAccumSec);
+        if (this.fpsEl) this.fpsEl.textContent = `${fps} FPS`;
+        this.fpsAccumSec = 0;
+        this.fpsFrames = 0;
+      }
 
       if (this.isSoftwareGl) {
         this.afterDraw(() => tick());
@@ -926,10 +952,9 @@ export class WorkshopScene {
    * (TOP, FRONT, SIDE) docked cleanly along the right edge when enabled.
    */
   private renderFrame(): void {
-    const size = new THREE.Vector2();
-    this.renderer.getSize(size);
-    const fullW = Math.max(1, size.x);
-    const fullH = Math.max(1, size.y);
+    this.renderer.getSize(this.sizeScratch);
+    const fullW = Math.max(1, this.sizeScratch.x);
+    const fullH = Math.max(1, this.sizeScratch.y);
 
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, fullW, fullH);
@@ -969,20 +994,20 @@ export class WorkshopScene {
     );
     this.frontCam.lookAt(this.pipTarget);
 
-    // 3. SIDE VIEW — profile showing filing angle & contact
+    // 3. SIDE VIEW — clear elevated profile showing tool angle & stroke (away from bench vice casting)
     this.sideCam.position.set(
-      this.pipTarget.x + facingX * 0.08,
-      this.pipTarget.y + 0.15,
-      this.pipTarget.z + 0.5,
+      this.pipTarget.x + facingX * 0.16,
+      this.pipTarget.y + 0.22,
+      this.pipTarget.z - 0.56,
     );
     this.sideCam.lookAt(this.pipTarget);
 
     const pipW = 214;
     const pipH = 122;
     const gap = 8;
-    const rightMargin = 12;
+    const leftMargin = 12;
     const topStart = 76;
-    const x = fullW - rightMargin - pipW;
+    const x = leftMargin;
 
     this.renderer.setScissorTest(true);
     const cams = [this.topCam, this.frontCam, this.sideCam];
@@ -1023,6 +1048,9 @@ export class WorkshopScene {
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
+    }
+    if (this.fpsEl?.parentNode === this.container) {
+      this.container.removeChild(this.fpsEl);
     }
   }
 }
