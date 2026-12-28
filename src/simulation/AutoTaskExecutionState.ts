@@ -620,12 +620,47 @@ export class AutoTaskExecutionState {
       if (typeof localStorage === 'undefined') return;
       const raw = localStorage.getItem(AUTO_TASK_STORAGE_KEY);
       if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && parsed.records && typeof parsed.records === 'object') {
-        this.records = parsed.records;
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        Array.isArray(parsed) ||
+        !('records' in parsed)
+      ) {
+        return;
       }
+      const rawRecords = (parsed as { records: unknown }).records;
+      if (!rawRecords || typeof rawRecords !== 'object' || Array.isArray(rawRecords)) {
+        return;
+      }
+
+      // Guard against prototype pollution & malformed record entries
+      const sanitized: Record<string, AutoTaskRecord> = Object.create(null);
+      for (const [key, value] of Object.entries(rawRecords as Record<string, unknown>)) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+        if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+        const rec = value as Partial<AutoTaskRecord>;
+        if (
+          (rec.status !== 'completed' && rec.status !== 'failed') ||
+          typeof rec.passed !== 'boolean' ||
+          typeof rec.startedAt !== 'number' ||
+          typeof rec.completedAt !== 'number'
+        ) {
+          continue;
+        }
+        sanitized[key] = {
+          status: rec.status,
+          startedAt: rec.startedAt,
+          completedAt: rec.completedAt,
+          completedPhases: Array.isArray(rec.completedPhases) ? rec.completedPhases : [],
+          workpieceChanges: typeof rec.workpieceChanges === 'string' ? rec.workpieceChanges : '',
+          validationMessage: typeof rec.validationMessage === 'string' ? rec.validationMessage : '',
+          passed: rec.passed,
+        };
+      }
+      this.records = sanitized;
     } catch {
-      // Ignore malformed storage
+      // Ignore malformed storage and keep safe empty state
     }
   }
 }
