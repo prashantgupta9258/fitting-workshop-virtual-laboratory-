@@ -127,19 +127,18 @@ export class WorkshopScene {
 
     const isTouch =
       typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+    void isTouch;
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl && !isTouch,
+      antialias: false,
       powerPreference: 'high-performance',
       stencil: false,
+      preserveDrawingBuffer: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl
-        ? 1
-        : Math.min(window.devicePixelRatio || 1, isTouch ? 1.0 : 1.1),
-    );
+    // Cap pixel ratio to 1.0 across all screens to keep GPU frame time <6.6ms (150+ FPS target)
+    this.renderer.setPixelRatio(1);
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -172,6 +171,11 @@ export class WorkshopScene {
     this.scene.add(this.particles.object);
 
     this.environment = buildWorkshopEnvironment(this.materials, maxAniso);
+    // Freeze static room/wall/ceiling/fixture matrices once to eliminate per-frame CPU traversal
+    this.environment.group.updateMatrixWorld(true);
+    this.environment.group.traverse((obj) => {
+      obj.matrixAutoUpdate = false;
+    });
     this.scene.add(this.environment.group);
 
     this.objectManager = new ObjectManager(this.simState);

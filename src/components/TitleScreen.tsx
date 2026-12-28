@@ -1,24 +1,27 @@
 import React, { useEffect } from 'react';
-import { BookOpen, Gamepad2, LogOut, Play, Settings, ShieldCheck } from 'lucide-react';
+import { BookOpen, Gamepad2, Play, Settings, ShieldCheck } from 'lucide-react';
+import { getTasksForStation } from '../config/autoTaskConfig';
+import { WORKBENCH_STATIONS } from '../config/workshopConfig';
+import { StationId } from '../types/workshop';
 
 interface TitleScreenProps {
   safetyCompleted: boolean;
   safetyProgressLabel: string;
   onStartPractical: () => void;
+  onStartWorkbench: (stationId: StationId) => void;
   onBlockedStart: () => void;
   onOpenInstructions: () => void;
   onOpenControls: () => void;
   onOpenSettings: () => void;
-  onExit: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   safetyCompleted,
   onStartPractical,
+  onStartWorkbench,
   onOpenInstructions,
   onOpenControls,
   onOpenSettings,
-  onExit,
 }) => {
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -40,8 +43,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           'linear-gradient(90deg, rgba(16,14,12,0.90) 0%, rgba(18,16,13,0.60) 42%, rgba(18,16,13,0.12) 100%)',
       }}
     >
-      {/* Clean Left-Aligned Title Lockup — keeps right side of sunlit 3D workshop open */}
-      <div className="my-auto mr-auto max-w-[330px] sm:max-w-md lg:max-w-lg pointer-events-auto">
+      {/* Main Two-Column Title Layout: Left menu + Right 5 Workbench Blocks */}
+      <div className="my-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6 w-full pointer-events-none">
+        <div className="max-w-[330px] sm:max-w-md lg:max-w-lg pointer-events-auto">
         <div className="mb-3 md:mb-5 flex items-center gap-3">
           <svg
             viewBox="0 0 64 64"
@@ -140,26 +144,65 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 md:py-2.5 rounded bg-[#1d1915] hover:bg-[#29231d] text-stone-200 border border-amber-700/40 font-medium text-xs md:text-sm transition-colors cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5 text-stone-400" />
-              Settings
-            </button>
-
-            <button
-              type="button"
-              onClick={onExit}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 md:py-2.5 rounded bg-[#1d1915] hover:bg-[#2e1c1b] text-stone-300 hover:text-red-200 border border-amber-700/40 font-medium text-xs md:text-sm transition-colors cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5 text-stone-400" />
-              Exit
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="flex items-center justify-center gap-1.5 px-3 py-2 md:py-2.5 rounded bg-[#1d1915] hover:bg-[#29231d] text-stone-200 border border-amber-700/40 font-medium text-xs md:text-sm transition-colors cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5 text-stone-400" />
+            Settings
+          </button>
         </nav>
+      </div>
+
+      {/* Right Side: 5 Workbench Task Cards */}
+      <div
+        data-testid="title-workbench-cards"
+        className="pointer-events-auto w-full md:w-[300px] lg:w-[330px] flex flex-col gap-2 max-h-[76vh] overflow-y-auto pr-0.5"
+      >
+        <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#e5a918] px-1">
+          Workbenches · Quick Launch
+        </div>
+        {WORKBENCH_STATIONS.map((station) => {
+          const taskCount = getTasksForStation(station.id).length;
+          const shortName = station.title.replace(/^Workbench \d+\s*—\s*/, '');
+          return (
+            <div
+              key={station.id}
+              data-testid={`title-wb-card-${station.id}`}
+              className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border border-amber-700/50 hover:border-[#f0b929] transition-colors shadow-xl"
+              style={{ backgroundColor: 'rgba(19, 17, 15, 0.88)' }}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#e5a918] font-semibold">
+                    {station.code}
+                  </span>
+                  <span className="text-[10px] font-mono text-stone-400">
+                    · {taskCount} tasks
+                  </span>
+                </div>
+                <div className="text-xs sm:text-sm font-semibold text-amber-50 leading-snug truncate">
+                  {shortName}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-testid={`title-wb-start-${station.id}`}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onStartWorkbench(station.id);
+                }}
+                className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#e5a918] hover:bg-[#f0b929] active:bg-[#d19710] text-stone-950 text-[10.5px] font-mono font-bold uppercase tracking-wide cursor-pointer transition-colors"
+              >
+                <Play className="w-3 h-3 fill-current" />
+                Perform Task
+              </button>
+            </div>
+          );
+        })}
+      </div>
       </div>
 
       {/* Bottom Safe-Margin Flat Control Hint Line */}

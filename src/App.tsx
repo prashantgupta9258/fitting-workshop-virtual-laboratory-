@@ -368,6 +368,21 @@ export default function App() {
     }
   }, [handleRequestLandscape]);
 
+  const handleStartWorkbench = useCallback((stationId: StationId) => {
+    if (InputManager.detectInitialPlatform() === 'mobile') {
+      void handleRequestLandscape();
+    }
+    setSubModal('none');
+    setShowSafetyWalkthrough(false);
+    sceneRef.current?.startPractical();
+    setTaskPanelStationId(stationId);
+    setShowTaskPanel(true);
+    // Focus chosen workbench smoothly right after entering the workshop
+    setTimeout(() => {
+      sceneRef.current?.focusWorkbench(stationId);
+    }, 60);
+  }, [handleRequestLandscape]);
+
   const handleWalkthroughStepChange = useCallback((stepId: string) => {
     sceneRef.current?.focusSafetyStep(stepId);
   }, []);
@@ -441,11 +456,11 @@ export default function App() {
           safetyCompleted={safetySnap.allCompleted}
           safetyProgressLabel={`${safetySnap.completedCount}/${safetySnap.totalCount}`}
           onStartPractical={handleStartPractical}
+          onStartWorkbench={handleStartWorkbench}
           onBlockedStart={handleBlockedStart}
           onOpenInstructions={() => setSubModal('instructions')}
           onOpenControls={() => setSubModal('controls')}
           onOpenSettings={() => setSubModal('settings')}
-          onExit={handleExit}
         />
       )}
 
@@ -543,7 +558,7 @@ export default function App() {
             }}
             safetyReviewOpen={showSafetyWalkthrough}
             onToggleMultiCam={() => setMultiCamOpen((prev) => !prev)}
-            multiCamOpen={multiCamOpen || isAutoTaskActive}
+            multiCamOpen={multiCamOpen}
             onSelectOp={(opId) => sceneRef.current?.setInstructorOp(opId)}
           />
 

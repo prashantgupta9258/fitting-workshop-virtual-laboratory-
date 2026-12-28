@@ -90,6 +90,7 @@ export class AutoTaskAnimator {
   private lastDyeStep = -1;
   private lastAudioTimeSec = 0;
   private lastParticleTimeSec = 0;
+  private lastTelemetryTimeSec = -1;
   private lastPunchCycleIdx = -1;
   private appliedCheckpoints = new Set<string>();
   private simTimeSec = 0;
@@ -328,6 +329,9 @@ export class AutoTaskAnimator {
     targetObj: THREE.Object3D,
     strokePhase: 'push' | 'pull' | 'contact' | 'approach' | 'idle',
   ): void {
+    // Throttle telemetry Box3 reads to ~15 Hz so per-frame CPU overhead stays negligible at 150+ FPS
+    if (this.simTimeSec - this.lastTelemetryTimeSec < 0.065) return;
+    this.lastTelemetryTimeSec = this.simTimeSec;
     toolObj.updateWorldMatrix(true, true);
     targetObj.updateWorldMatrix(true, true);
     this._tmpToolBox.setFromObject(toolObj);
