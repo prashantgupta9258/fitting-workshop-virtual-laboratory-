@@ -101,11 +101,16 @@ export class AutoTaskAnimator {
   private _tmpRightHandCam = new THREE.Vector3();
   private _tmpLeftHandCam = new THREE.Vector3();
   private _tmpBox = new THREE.Box3();
+  private _tmpToolBox = new THREE.Box3();
   private _tmpSize = new THREE.Vector3();
   private _tmpParentQuat = new THREE.Quaternion();
   private _tmpInvQuat = new THREE.Quaternion();
   private _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   private _tmpQuat = new THREE.Quaternion();
+  private _tmpWorkpieceWorldPos = new THREE.Vector3();
+  private _tmpWorkpieceBaseQuat = new THREE.Quaternion();
+  private lastManualJawMm: number | null = null;
+  private capturedWorkpieceId: string | null = null;
 
   constructor(
     private tasks: AutoTaskExecutionState,
@@ -216,6 +221,17 @@ export class AutoTaskAnimator {
       this.currentContactWorldPos.copy(this.activeToolStartWorldPos);
     }
 
+    const wpItem = this.objectManager.getItem(spec.targetObjectId);
+    if (wpItem) {
+      wpItem.rootObject.updateWorldMatrix(true, false);
+      wpItem.rootObject.getWorldPosition(this._tmpWorkpieceWorldPos);
+      wpItem.rootObject.getWorldQuaternion(this._tmpWorkpieceBaseQuat);
+      this.capturedWorkpieceId = spec.targetObjectId;
+    } else {
+      this.capturedWorkpieceId = null;
+    }
+    this.lastManualJawMm = null;
+
     this.audioManager.playInspectClick();
     return { ok: true };
   }
@@ -267,6 +283,116 @@ export class AutoTaskAnimator {
       out.copy(this.currentToolWorldPos).lerp(this.currentContactWorldPos, 0.25);
     }
     return true;
+  }
+
+  /**
+   * Aligns a 3D tool mesh so its ACTUAL rotated world-space bounding-box bottom
+   * (`toolBox.min.y`) rests flush on `desiredSurfaceY + contactOffsetMeters`.
+   * Eliminates floating gaps and sinking caused by hardcoded pivot offsets.
+   */
+  private seatToolBottomAtWorldSurface(
+    toolObj: THREE.Object3D,
+    parent: THREE.Object3D,
+    desiredX: number,
+    desiredSurfaceY: number,
+    desiredZ: number,
+    worldQuat: THREE.Quaternion,
+    contactOffsetMeters = 0,
+  ): void {
+    parent.updateWorldMatrix(true, false);
+    parent.getWorldQuaternion(this._tmpParentQuat);
+    this._tmpInvQuat.copy(this._tmpParentQuat).invert();
+
+    toolObj.quaternion.copy(this._tmpInvQuat).multiply(worldQuat);
+    this._tmpPos.set(desiredX, desiredSurfaceY + contactOffsetMeters, desiredZ);
+    parent.worldToLocal(toolObj.position.copy(this._tmpPos));
+    toolObj.updateWorldMatrix(true, true);
+
+    this._tmpToolBox.setFromObject(toolObj);
+    if (!this._tmpToolBox.isEmpty()) {
+      const targetMinY = desiredSurfaceY + contactOffsetMeters;
+      const shiftY = targetMinY - this._tmpToolBox.min.y;
+      this._tmpPos.y += shiftY;
+      parent.worldToLocal(toolObj.position.copy(this._tmpPos));
+      toolObj.updateWorldMatrix(true, true);
+    }
+    this.currentToolWorldPos.copy(this._tmpPos);
+  }
+
+  /**
+   * Measures real world-space gap between tool's actual bottom face and target's top face
+   * and publishes live contact telemetry to UI.
+   */
+  private updateContactTelemetry(
+    toolObj: THREE.Object3D,
+    targetObj: THREE.Object3D,
+    strokePhase: 'push' | 'pull' | 'contact' | 'approach' | 'idle',
+  ): void {
+    toolObj.updateWorldMatrix(true, true);
+    targetObj.updateWorldMatrix(true, true);
+    this._tmpToolBox.setFromObject(toolObj);
+    this._tmpBox.setFromObject(targetObj);
+    if (this._tmpToolBox.isEmpty() || this._tmpBox.isEmpty()) return;
+
+    const gapMm = (this._tmpToolBox.min.y - this._tmpBox.max.y) * 1000;
+    const isTouching = Math.abs(gapMm) <= 2.5;
+    const isClipping = gapMm < -2.5;
+    const label = isTouching
+      ? `TOUCHING (${gapMm >= 0 ? '+' : ''}${gapMm.toFixed(1)} mm)`
+      : isClipping
+        ? `PRESS/CLIP (${gapMm.toFixed(1)} mm)`
+        : `LIFTED (+${gapMm.toFixed(1)} mm)`;
+
+    this.tasks.setContactTelemetry({
+      gapMm: Number(gapMm.toFixed(1)),
+      isTouching,
+      isClipping,
+      label,
+      strokePhase,
+    });
+  }
+
+  /** Applies user-driven workpiece rotation & optional jaw override during manipulation. */
+  private applyWorkpieceAndJawManipulation(spec: AutoTaskSpec): void {
+    const manual = this.tasks.getManualParams();
+    if (this.capturedWorkpieceId === spec.targetObjectId && spec.targetObjectId) {
+      const wpItem = this.objectManager.getItem(spec.targetObjectId);
+      if (wpItem && wpItem.rootObject.parent) {
+        const yawRad = THREE.MathUtils.degToRad(manual.workpieceYawDeg);
+        this._tmpEuler.set(0, yawRad, 0, 'YXZ');
+        this._tmpQuat.setFromEuler(this._tmpEuler).premultiply(this._tmpWorkpieceBaseQuat);
+        wpItem.rootObject.parent.updateWorldMatrix(true, false);
+        wpItem.rootObject.parent.getWorldQuaternion(this._tmpParentQuat);
+        this._tmpInvQuat.copy(this._tmpParentQuat).invert();
+        wpItem.rootObject.quaternion.copy(this._tmpInvQuat).multiply(this._tmpQuat);
+      }
+    }
+
+    if (manual.jawOpeningMm !== null && manual.jawOpeningMm !== this.lastManualJawMm) {
+      this.lastManualJawMm = manual.jawOpeningMm;
+      const toolId = spec.primaryToolId;
+      const item = this.objectManager.getItem(toolId);
+      if (item) {
+        this.mechanical.setLocked(toolId, false, item.rootObject);
+        this.mechanical.setValue(toolId, manual.jawOpeningMm, item.rootObject);
+      }
+    }
+  }
+
+  /** Jumps animation immediately to a normalized timeline ratio (0..1) and renders that pose. */
+  public seekToProgress(ratio: number): void {
+    const ev = this.tasks.seekProgress(ratio);
+    if (!ev) return;
+    this.driveToolObjectForEvent(ev);
+    this.driveHandsForEvent(ev);
+  }
+
+  /** Steps forward or backward by one animation phase and renders that pose immediately. */
+  public stepPhase(delta: -1 | 1): void {
+    const ev = this.tasks.stepPhase(delta);
+    if (!ev) return;
+    this.driveToolObjectForEvent(ev);
+    this.driveHandsForEvent(ev);
   }
 
   private once(key: string, fn: () => void): void {
@@ -337,18 +463,47 @@ export class AutoTaskAnimator {
 
     const p = easeInOut(ev.phaseProgress);
     const t = this.simTimeSec;
+    const isManual = this.tasks.getMode() === 'manual';
+    const manual = this.tasks.getManualParams();
     const liftY = 0.048;
+    const userAngleRad = THREE.MathUtils.degToRad(manual.toolAngleDeg);
+    const userOffsetM = manual.contactOffsetMm / 1000;
     let rotX = 0;
     let rotY = 0;
     let rotZ = 0;
+    let contactOffsetM = 0;
+    let useExactBoxContact = false;
+    let strokePhase: 'push' | 'pull' | 'contact' | 'approach' | 'idle' = 'approach';
 
-    if (ev.phaseId === 'explain' || ev.phaseId === 'reach_tool') {
+    if (isManual) {
+      // Direct user-driven tool manipulation with real Box3 flush contact!
+      useExactBoxContact = true;
+      contactOffsetM = userOffsetM;
+      this._tmpPos.copy(this._tmpTargetPos);
+      this._tmpPos.x += manual.traverse * Math.max(0.045, this._tmpSize.x * 0.55);
+      this._tmpPos.z += manual.stroke * Math.max(0.06, this._tmpSize.z * 0.85);
+      rotX = userAngleRad;
+      rotZ = manual.traverse * 0.08;
+      this._tmpEuler.set(rotX, rotY, rotZ, 'YXZ');
+      this._tmpQuat.setFromEuler(this._tmpEuler).premultiply(this.activeToolStartWorldQuat);
+      strokePhase =
+        Math.abs(manual.contactOffsetMm) <= 2.5
+          ? manual.stroke > 0.05
+            ? 'push'
+            : manual.stroke < -0.05
+              ? 'pull'
+              : 'contact'
+          : 'approach';
+      this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y, this._tmpPos.z);
+    } else if (ev.phaseId === 'explain' || ev.phaseId === 'reach_tool') {
       this._tmpPos.copy(this.activeToolStartWorldPos);
       this._tmpQuat.copy(this.activeToolStartWorldQuat);
+      strokePhase = 'idle';
     } else if (ev.phaseId === 'pickup_tool') {
       this._tmpPos.copy(this.activeToolStartWorldPos);
       this._tmpPos.y += easeOutCubic(ev.phaseProgress) * 0.11;
       this._tmpQuat.copy(this.activeToolStartWorldQuat);
+      strokePhase = 'approach';
     } else if (ev.phaseId === 'move_to_workpiece') {
       this._tmpPos.copy(this.activeToolStartWorldPos);
       this._tmpPos.y += 0.11;
@@ -357,7 +512,10 @@ export class AutoTaskAnimator {
       this._tmpPos.lerp(dest, p);
       this._tmpPos.y += Math.sin(p * Math.PI) * 0.075;
       this._tmpQuat.copy(this.activeToolStartWorldQuat);
+      strokePhase = 'approach';
     } else if (ev.phaseId === 'operate') {
+      useExactBoxContact = ev.spec.motionKind !== 'inspect_rotate' && ev.spec.motionKind !== 'loupe_scan';
+      strokePhase = 'contact';
       this._tmpPos.copy(this._tmpTargetPos);
 
       switch (ev.spec.motionKind) {
@@ -369,96 +527,105 @@ export class AutoTaskAnimator {
           rotZ = Math.cos(t * 1.05) * 0.28;
           break;
         case 'brush_scrub': {
-          // Energetic diagonal wire-brush contact strokes across the steel surface
+          // Energetic diagonal wire-brush flush contact strokes across the steel surface
           const scrub = Math.sin(t * 9.5);
           const sweep = Math.cos(t * 2.8);
-          this._tmpPos.x += scrub * 0.042;
-          this._tmpPos.z += sweep * 0.025;
-          this._tmpPos.y += 0.012 + Math.abs(scrub) * 0.005;
-          rotZ = scrub * 0.14;
-          rotX = 0.08;
-          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y + 0.006, this._tmpPos.z);
+          this._tmpPos.x += scrub * 0.036;
+          this._tmpPos.z += sweep * 0.022;
+          contactOffsetM = 0; // exact bristle-to-steel contact!
+          rotZ = scrub * 0.08;
+          rotX = 0.05;
+          strokePhase = scrub >= 0 ? 'push' : 'pull';
+          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y, this._tmpPos.z);
           this.maybeEmitParticle(0.08, 'rust_dust', this.currentContactWorldPos, 3);
           break;
         }
         case 'cloth_wipe':
         case 'plate_wipe': {
-          // Smooth overlapping circular polishing strokes
+          // Smooth overlapping circular polishing strokes flush on surface
           const ang = t * 5.2;
-          this._tmpPos.x += Math.cos(ang) * 0.048;
-          this._tmpPos.z += Math.sin(ang) * 0.032;
-          this._tmpPos.y += 0.01;
+          this._tmpPos.x += Math.cos(ang) * 0.042;
+          this._tmpPos.z += Math.sin(ang) * 0.028;
+          contactOffsetM = 0;
           rotY = ang * 0.25;
-          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y + 0.006, this._tmpPos.z);
+          strokePhase = 'contact';
+          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y, this._tmpPos.z);
           this.maybeEmitParticle(0.11, 'cloth_wisp', this.currentContactWorldPos, 2);
           break;
         }
         case 'dye_brush': {
-          // Smooth steady Prussian blue paintbrush passes across workpiece
+          // Smooth steady Prussian blue paintbrush passes flush across workpiece
           const pass = Math.sin(t * 4.2);
-          const row = (ev.phaseProgress - 0.5) * 0.05;
-          this._tmpPos.x += pass * 0.048;
+          const row = (ev.phaseProgress - 0.5) * 0.048;
+          this._tmpPos.x += pass * 0.042;
           this._tmpPos.z += row;
-          this._tmpPos.y += 0.016 + Math.abs(Math.cos(t * 4.2)) * 0.004;
-          rotZ = -0.12 + pass * 0.1;
-          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y + 0.008, this._tmpPos.z);
+          contactOffsetM = 0;
+          rotZ = -0.08 + pass * 0.06;
+          strokePhase = pass >= 0 ? 'push' : 'pull';
+          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y, this._tmpPos.z);
           this.maybeEmitParticle(0.1, 'dye_drop', this.currentContactWorldPos, 2);
           break;
         }
         case 'file_stroke': {
-          // Authentic fitting-shop push stroke: contact forward, slight lift on return stroke!
+          // Authentic fitting-shop push stroke: FLUSH contact (0 mm) forward, slight lift on return!
           const phase = t * 5.2;
           const stroke = Math.sin(phase);
           const isReturn = Math.cos(phase) < 0;
-          const edgeShift = ev.phaseProgress < 0.5 ? 0.025 : -0.025;
-          this._tmpPos.z += stroke * 0.088;
+          const edgeShift = ev.phaseProgress < 0.5 ? 0.022 : -0.022;
+          this._tmpPos.z += stroke * 0.082;
           this._tmpPos.x += edgeShift;
-          this._tmpPos.y += isReturn ? 0.026 : 0.006;
-          rotX = isReturn ? -0.06 : 0.015;
-          this.currentContactWorldPos.set(this._tmpTargetPos.x + edgeShift, this._tmpTargetPos.y + 0.008, this._tmpPos.z * 0.35 + this._tmpTargetPos.z * 0.65);
+          contactOffsetM = isReturn ? 0.014 : 0; // exact blade-to-edge touch on Push!
+          rotX = isReturn ? -0.04 : 0;
+          strokePhase = isReturn ? 'pull' : 'push';
+          this.currentContactWorldPos.set(
+            this._tmpTargetPos.x + edgeShift,
+            this._tmpTargetPos.y,
+            this._tmpPos.z * 0.35 + this._tmpTargetPos.z * 0.65,
+          );
           if (!isReturn) {
             this.maybeEmitParticle(0.075, 'filing_chip', this.currentContactWorldPos, 4);
           }
           break;
         }
         case 'divider_sweep': {
-          // True compass rotation centered over circle_1 / arc_1
+          // True compass rotation with tip touching workpiece surface
           const ang = t * 3.1;
           const rad = ev.phaseProgress < 0.55 ? 0.026 : 0.02;
           this._tmpPos.x += Math.cos(ang) * rad;
           this._tmpPos.z += Math.sin(ang) * rad;
-          this._tmpPos.y += 0.018;
+          contactOffsetM = 0;
           rotY = -ang;
-          rotX = 0.08;
-          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y + 0.008, this._tmpPos.z);
+          rotX = 0.05;
+          strokePhase = 'contact';
+          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y, this._tmpPos.z);
           this.maybeEmitParticle(0.1, 'scribe_glint', this.currentContactWorldPos, 2);
           break;
         }
         case 'punch_hammer': {
-          // Dramatic overhead lift → crisp fast strike onto punch head → recoil!
+          // Dramatic overhead lift → crisp fast strike down flush onto punch head → recoil!
           const cyclePos = ev.phaseProgress * 3;
           const cycleIdx = Math.floor(cyclePos);
           const u = cyclePos - cycleIdx;
           let lift = 0;
           if (u < 0.55) {
-            lift = easeInOut(u / 0.55) * 0.14;
+            lift = easeInOut(u / 0.55) * 0.13;
           } else if (u < 0.72) {
             const d = (u - 0.55) / 0.17;
-            lift = (1 - d * d) * 0.14;
+            lift = (1 - d * d) * 0.13;
           } else {
-            lift = Math.sin(((u - 0.72) / 0.28) * Math.PI) * 0.032;
+            lift = Math.sin(((u - 0.72) / 0.28) * Math.PI) * 0.028;
           }
-          // Step across C1 -> C2 -> C3 along the workpiece
           const offsetX = cycleIdx === 0 ? 0 : cycleIdx === 1 ? -0.028 : 0.028;
           this._tmpPos.x += offsetX;
-          this._tmpPos.y += 0.068 + lift;
-          rotX = 0.12 - lift * 3.6;
+          contactOffsetM = 0.02 + lift;
+          rotX = 0.08 - lift * 3.2;
+          strokePhase = u >= 0.55 && u < 0.75 ? 'push' : 'approach';
 
           if (u >= 0.7 && cycleIdx > this.lastPunchCycleIdx && cycleIdx < 3) {
             this.lastPunchCycleIdx = cycleIdx;
             this.currentContactWorldPos.set(
               this._tmpTargetPos.x + offsetX,
-              this._tmpTargetPos.y + 0.014,
+              this._tmpTargetPos.y + 0.01,
               this._tmpTargetPos.z,
             );
             this.particles?.emit('punch_spark', this.currentContactWorldPos, 16);
@@ -469,85 +636,105 @@ export class AutoTaskAnimator {
         case 'height_scribe':
         case 'square_protractor_scribe': {
           const lineIdx = Math.min(2, Math.floor(ev.phaseProgress * 3));
-          const subP = (ev.phaseProgress * 3) - lineIdx;
-          this._tmpPos.x += (subP - 0.5) * 0.082;
-          this._tmpPos.z += (lineIdx - 1) * 0.018;
-          this._tmpPos.y += 0.016;
-          rotZ = -0.14;
-          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y + 0.008, this._tmpPos.z);
+          const subP = ev.phaseProgress * 3 - lineIdx;
+          this._tmpPos.x += (subP - 0.5) * 0.078;
+          this._tmpPos.z += (lineIdx - 1) * 0.016;
+          contactOffsetM = 0;
+          rotZ = -0.08;
+          strokePhase = 'push';
+          this.currentContactWorldPos.set(this._tmpPos.x, this._tmpTargetPos.y, this._tmpPos.z);
           this.maybeEmitParticle(0.09, 'scribe_glint', this.currentContactWorldPos, 2);
           break;
         }
         case 'loupe_scan': {
-          // Smooth serpentine visual scan over all layout lines & punch craters
-          this._tmpPos.x += Math.sin(t * 2.4) * 0.048;
-          this._tmpPos.z += Math.cos(t * 1.45) * 0.032;
-          this._tmpPos.y += 0.085;
-          rotX = 0.22;
+          this._tmpPos.x += Math.sin(t * 2.4) * 0.045;
+          this._tmpPos.z += Math.cos(t * 1.45) * 0.03;
+          this._tmpPos.y += 0.075;
+          rotX = 0.18;
+          strokePhase = 'approach';
           break;
         }
         case 'rule_check': {
-          // Matching Steel Rule tutorial (J_yufGXy1EY): place zero edge flush against workpiece,
-          // keep blade flat (zero parallax tilt), glide gently along edge to align measurement.
           const align = easeInOut(Math.min(1, ev.phaseProgress / 0.45));
-          this._tmpPos.x += THREE.MathUtils.lerp(-0.04, 0, align);
-          this._tmpPos.z += Math.sin(t * 1.4) * 0.006;
-          this._tmpPos.y += 0.004;
+          this._tmpPos.x += THREE.MathUtils.lerp(-0.036, 0, align);
+          this._tmpPos.z += Math.sin(t * 1.4) * 0.005;
+          contactOffsetM = 0;
           rotX = 0;
           rotZ = 0;
           rotY = 0;
+          strokePhase = 'contact';
           break;
         }
         case 'caliper_measure': {
-          // Smoothly seat fixed jaw against datum edge, slide movable jaw cleanly to contact, then lock.
           const seat = easeInOut(Math.min(1, ev.phaseProgress / 0.35));
-          this._tmpPos.x += THREE.MathUtils.lerp(-0.032, 0, seat);
-          this._tmpPos.y += 0.012 + Math.sin(t * 1.4) * 0.003;
-          rotY = Math.sin(t * 0.9) * 0.04;
+          this._tmpPos.x += THREE.MathUtils.lerp(-0.028, 0, seat);
+          contactOffsetM = 0;
+          rotY = Math.sin(t * 0.9) * 0.03;
+          strokePhase = 'contact';
           break;
         }
         case 'micrometer_measure': {
-          // Matching Micrometer tutorial (Q6rCzJOF6cE): hold C-frame steady on workpiece edge,
-          // rotate thimble/spindle to contact, subtle 3-click ratchet stop vibration before locking.
           const isRatchet = ev.phaseProgress >= 0.7 && ev.phaseProgress <= 0.88;
-          this._tmpPos.y += 0.011;
-          rotZ = isRatchet ? Math.sin(t * 32) * 0.025 : Math.sin(t * 1.6) * 0.01;
-          rotX = isRatchet ? Math.cos(t * 32) * 0.012 : 0;
+          contactOffsetM = 0;
+          rotZ = isRatchet ? Math.sin(t * 32) * 0.02 : Math.sin(t * 1.6) * 0.008;
+          rotX = isRatchet ? Math.cos(t * 32) * 0.01 : 0;
+          strokePhase = 'contact';
           break;
         }
         case 'inside_measure':
         case 'depth_measure': {
-          this._tmpPos.y += 0.016 + Math.sin(t * 1.8) * 0.005;
-          rotY = Math.sin(t * 1.0) * 0.08;
+          contactOffsetM = 0;
+          rotY = Math.sin(t * 1.0) * 0.06;
+          strokePhase = 'contact';
           break;
         }
         default: {
-          this._tmpPos.y += 0.032 + Math.sin(t * 2.2) * 0.008;
-          rotY = Math.sin(t * 1.5) * 0.12;
+          contactOffsetM = 0.008 + Math.sin(t * 2.2) * 0.005;
+          rotY = Math.sin(t * 1.5) * 0.1;
           break;
         }
       }
 
+      // Layer subtle user angle / offset adjustments even during Auto mode!
+      rotX += userAngleRad;
+      contactOffsetM += userOffsetM;
       this._tmpEuler.set(rotX, rotY, rotZ, 'YXZ');
       this._tmpQuat.setFromEuler(this._tmpEuler).premultiply(this.activeToolStartWorldQuat);
     } else if (ev.phaseId === 'validate') {
       this._tmpPos.copy(this._tmpTargetPos);
       this._tmpPos.y += liftY + 0.022;
       this._tmpQuat.copy(this.activeToolStartWorldQuat);
+      strokePhase = 'approach';
     } else if (ev.phaseId === 'place_back') {
       const start = this._tmpTargetPos.clone();
       start.y += liftY;
       this._tmpPos.copy(start).lerp(this.activeToolStartWorldPos, p);
       this._tmpPos.y += Math.sin(p * Math.PI) * 0.068;
       this._tmpQuat.copy(this.activeToolStartWorldQuat);
+      strokePhase = 'approach';
     } else {
       this._tmpPos.copy(this.activeToolStartWorldPos);
       this._tmpQuat.copy(this.activeToolStartWorldQuat);
+      strokePhase = 'idle';
     }
 
-    this.currentToolWorldPos.copy(this._tmpPos);
-    parent.worldToLocal(toolItem.rootObject.position.copy(this._tmpPos));
-    toolItem.rootObject.quaternion.copy(this._tmpInvQuat).multiply(this._tmpQuat);
+    if (useExactBoxContact) {
+      this.seatToolBottomAtWorldSurface(
+        toolItem.rootObject,
+        parent,
+        this._tmpPos.x,
+        this._tmpTargetPos.y,
+        this._tmpPos.z,
+        this._tmpQuat,
+        contactOffsetM,
+      );
+    } else {
+      this.currentToolWorldPos.copy(this._tmpPos);
+      parent.worldToLocal(toolItem.rootObject.position.copy(this._tmpPos));
+      toolItem.rootObject.quaternion.copy(this._tmpInvQuat).multiply(this._tmpQuat);
+    }
+
+    this.updateContactTelemetry(toolItem.rootObject, targetItem.rootObject, strokePhase);
   }
 
   /**
@@ -1287,15 +1474,20 @@ export class AutoTaskAnimator {
 
   public update(dtSec: number): void {
     this.simTimeSec += dtSec;
-    const ev = this.tasks.tick(dtSec);
+    const isManual = this.tasks.getMode() === 'manual';
+    const ev = this.tasks.tick(dtSec) ?? (this.tasks.getSnapshot().active ? this.tasks.getCurrentStepEvent() : null);
     if (!ev) return;
 
-    // 1. Move real 3D tool mesh first so working tip contacts workpiece cleanly
+    // 0. Apply live user workpiece rotation / jaw override
+    this.applyWorkpieceAndJawManipulation(ev.spec);
+    // 1. Move real 3D tool mesh using exact Box3 contact alignment!
     this.driveToolObjectForEvent(ev);
     // 2. Project exact 3D tool handle world pos into camera-local coords so hands physically hold it!
     this.driveHandsForEvent(ev);
-    // 3. Apply live progressive workpiece/mechanical state mutations & authentic audio cues
-    this.applyRealWorkpieceMutations(ev);
+    // 3. Apply live progressive workpiece/mechanical state mutations only during Auto playback
+    if (!isManual && !this.tasks.getSnapshot().active?.paused) {
+      this.applyRealWorkpieceMutations(ev);
+    }
 
     if (ev.finished) {
       const item: RegisteredInteractable | undefined = this.activeToolId

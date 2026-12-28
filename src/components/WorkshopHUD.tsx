@@ -194,442 +194,6 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
     <div className="fixed inset-0 z-10 pointer-events-none overflow-hidden">
       {/* Top Perimeter Clusters — clean minimal HUD leaving 3D workshop wide open */}
       <div className="flex items-start justify-between p-2.5 sm:p-4 gap-3">
-        {/* Bottom-Center: Responsive Enlarged Action Bar (contained, zero overflow) */}
-        {(op01 || op02 || op03 || op04 || op05) && !snapshot.isCloseInspecting && (
-          <div
-            data-testid={`${activeOp}-instructor-card`}
-            className="pointer-events-auto fixed bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center justify-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg border-2 border-amber-700/60 text-amber-50 shadow-2xl w-fit max-w-[calc(100vw-20px)] overflow-hidden box-border"
-            style={{ backgroundColor: 'rgba(19, 17, 15, 0.94)' }}
-          >
-            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 w-full min-w-0">
-              <div className="hidden items-center gap-1.5 min-w-0">
-                {isCurrentDone ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                ) : (
-                  <span className="inline-block w-2 h-2 rounded-full bg-[#e5a918] shrink-0" />
-                )}
-                <span
-                  data-testid={`${activeOp}-step-badge`}
-                  className={`text-[12px] sm:text-[13px] font-mono uppercase tracking-wider font-semibold whitespace-nowrap ${
-                    isCurrentDone ? 'text-emerald-300' : 'text-[#e5a918]'
-                  }`}
-                >
-                  {currentBadge}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 w-full min-w-0">
-                <div className="flex items-center rounded-md border border-stone-600 overflow-hidden text-[11px] sm:text-[13px] md:text-[14px] font-mono shrink-0">
-                  {(['op01', 'op02', 'op03', 'op04', 'op05'] as OpKey[]).map((key, idx) => (
-                    <button
-                      key={key}
-                      type="button"
-                      tabIndex={-1}
-                      data-testid={`switch-${key}-btn`}
-                      onClick={(e) => {
-                        e.currentTarget.blur();
-                        setSelectedOp(key);
-                        onSelectOp(key);
-                      }}
-                      className={`px-2 sm:px-2.5 py-1 sm:py-1.5 cursor-pointer whitespace-nowrap ${
-                        activeOp === key
-                          ? 'bg-[#e5a918] text-stone-950 font-semibold'
-                          : opDoneMap[key]
-                            ? 'bg-emerald-950/90 text-emerald-300 hover:text-white'
-                            : 'bg-stone-900 text-stone-300 hover:text-white'
-                      }`}
-                    >
-                      {opDoneMap[key] && activeOp !== key ? `✓${idx + 1}` : `0${idx + 1}`}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  data-testid="review-safety-hud-btn"
-                  title="Review Safety Checklist"
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onOpenSafetyReview();
-                  }}
-                  className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[11px] sm:text-[13px] md:text-[14px] font-mono flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                    safetyReviewOpen
-                      ? 'border-emerald-400 bg-emerald-900/80 text-emerald-100'
-                      : 'border-emerald-700/80 bg-stone-900 text-emerald-300 hover:border-emerald-400'
-                  }`}
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
-                  <span>SAFETY</span>
-                </button>
-
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  data-testid="toggle-multi-cam-btn"
-                  title="Toggle 3 Synchronized Views: TOP / FRONT / SIDE (C)"
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onToggleMultiCam();
-                  }}
-                  className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[11px] sm:text-[13px] md:text-[14px] font-mono flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                    multiCamOpen
-                      ? 'border-sky-400 bg-sky-900/80 text-sky-100'
-                      : 'border-sky-700/80 bg-stone-900 text-sky-300 hover:border-sky-400'
-                  }`}
-                >
-                  <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-400" />
-                  <span>3-CAM</span>
-                </button>
-
-                {/* COACH toggle removed per user request */}
-
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  data-testid="toggle-task-panel-btn"
-                  title="Open Work Area Automatic Task Selection Panel"
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onToggleTaskPanel();
-                  }}
-                  className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[11px] sm:text-[13px] md:text-[14px] font-mono flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                    taskPanelOpen
-                      ? 'border-emerald-400 bg-emerald-900/80 text-emerald-100'
-                      : 'border-emerald-600/80 bg-emerald-950/70 text-emerald-200 hover:border-emerald-300'
-                  }`}
-                >
-                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
-                  <span>TASKS</span>
-                </button>
-
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  data-testid="open-core-ops-btn"
-                  title="Open 5 Main Fitting Operations (Surface Marking, Center Finding, Try Square, Divider, Center Punch)"
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onOpenCoreOps();
-                  }}
-                  className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-sky-500/80 bg-sky-950/80 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-sky-200 hover:border-sky-300 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <Wrench className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-400" />
-                  <span>OPS</span>
-                </button>
-
-                {activeOp === 'op02' && op02 && (
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    data-testid="open-lab02-btn"
-                    onClick={(e) => { e.currentTarget.blur(); onOpenRecordSheet(); }}
-                    className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-amber-700/70 bg-stone-900 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-amber-200 hover:border-amber-400 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                  >
-                    <ClipboardList className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e5a918]" />
-                    <span>LAB-02</span>
-                  </button>
-                )}
-
-                {activeOp === 'op03' && op03 && (
-                  <>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      data-testid="open-marking-btn"
-                      onClick={(e) => { e.currentTarget.blur(); onOpenMarking(); }}
-                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-amber-500/80 bg-amber-950/70 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                    >
-                      <PenTool className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e5a918]" />
-                      <span>MARK</span>
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      data-testid="open-dwg03-btn"
-                      onClick={(e) => { e.currentTarget.blur(); onOpenOp03Report(); }}
-                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-stone-700 bg-stone-900 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-stone-200 cursor-pointer whitespace-nowrap"
-                    >
-                      DWG-03
-                    </button>
-                  </>
-                )}
-
-                {activeOp === 'op04' && op04 && (
-                  <>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      data-testid="open-layout-btn"
-                      onClick={(e) => { e.currentTarget.blur(); onOpenLayout(); }}
-                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-amber-500/80 bg-amber-950/70 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                    >
-                      <Compass className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e5a918]" />
-                      <span>LAYOUT</span>
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      data-testid="open-dwg04-btn"
-                      onClick={(e) => { e.currentTarget.blur(); onOpenOp04Report(); }}
-                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-stone-700 bg-stone-900 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-stone-200 cursor-pointer whitespace-nowrap"
-                    >
-                      DWG-04
-                    </button>
-                  </>
-                )}
-
-                {activeOp === 'op05' && op05 && (
-                  <>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      data-testid="open-inspection-btn"
-                      onClick={(e) => { e.currentTarget.blur(); onOpenInspection(); }}
-                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-amber-500/80 bg-amber-950/70 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                    >
-                      <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e5a918]" />
-                      <span>INSPECT</span>
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      data-testid="hud-zoom-cam-btn"
-                      onClick={(e) => { e.currentTarget.blur(); onToggleInspectionCamera(); }}
-                      className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border text-[11px] sm:text-[13px] md:text-[14px] font-mono flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                        op05.inspectionCameraActive
-                          ? 'border-sky-400 bg-sky-950 text-sky-200'
-                          : 'border-stone-700 bg-stone-900 text-stone-300'
-                      }`}
-                    >
-                      <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      <span>{op05.inspectionCameraActive ? `${op05.inspectionCameraZoom.toFixed(1)}×` : 'CAM'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      data-testid="open-lab05-btn"
-                      onClick={(e) => { e.currentTarget.blur(); onOpenFinalReport(); }}
-                      className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md border border-emerald-500/80 bg-emerald-950/70 text-[11px] sm:text-[13px] md:text-[14px] font-mono text-emerald-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                    >
-                      <ClipboardCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
-                      <span>LAB-05</span>
-                    </button>
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  title={`Reset ${activeOp.toUpperCase()} progress`}
-                  aria-label={`Reset ${activeOp.toUpperCase()} progress`}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    handleResetActive();
-                  }}
-                  className="p-1 text-stone-400 hover:text-amber-300 cursor-pointer shrink-0"
-                >
-                  <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div
-              data-testid={`${activeOp}-instructor-msg`}
-              className="hidden"
-            >
-              {currentMsg}
-            </div>
-
-            {/* Op 02 compact step progress */}
-            {showingOp02 && op02 && (
-              <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] sm:text-[13px] font-mono tabular-nums">
-                <span className={op02.transferredToWb02 ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op02.transferredToWb02 ? '✓' : '○'} WB-02
-                </span>
-                <span className={op02.steelRuleComplete ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op02.steelRuleComplete ? '✓' : '○'} Rule
-                </span>
-                <span className={op02.vernierComplete ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op02.vernierComplete ? '✓' : '○'} Vernier
-                </span>
-                <span className={op02.micrometerComplete ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op02.micrometerComplete ? '✓' : '○'} Micro
-                </span>
-                <span className={op02.internalComplete ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op02.internalComplete ? '✓' : '○'} Inside
-                </span>
-                <span className={op02.depthComplete ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op02.depthComplete ? '✓' : '○'} Depth
-                </span>
-              </div>
-            )}
-
-            {/* Op 03 compact step progress */}
-            {activeOp === 'op03' && op03 && (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[9px] font-mono tabular-nums">
-                <span className={op03.workpieceStability === 'verified' ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op03.workpieceStability === 'verified' ? '✓' : '○'} Plate
-                </span>
-                <span className={op03.markingMediumReady ? 'text-emerald-300' : 'text-stone-400'}>
-                  Dye {op03.markingMediumCoverage}%
-                </span>
-                <span className={op03.datumConfirmed ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op03.datumConfirmed ? '✓' : '○'} Datum
-                </span>
-                <span className={op03.markingAccuracy.completedCount >= 3 ? 'text-emerald-300' : 'text-sky-300'}>
-                  Lines {op03.markingAccuracy.completedCount}/{op03.markingAccuracy.totalCount}
-                </span>
-              </div>
-            )}
-
-            {/* Op 04 compact step progress */}
-            {activeOp === 'op04' && op04 && (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[9px] font-mono tabular-nums">
-                <span className={op04.datumAlignment.aligned ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op04.datumAlignment.aligned ? '✓' : '○'} Anvil
-                </span>
-                <span className={op04.layoutAccuracy.perpDone >= 2 ? 'text-emerald-300' : 'text-stone-300'}>
-                  Perp {op04.layoutAccuracy.perpDone}/2
-                </span>
-                <span className={op04.layoutAccuracy.angleDone >= 1 ? 'text-emerald-300' : 'text-stone-300'}>
-                  45° {op04.layoutAccuracy.angleDone}/1
-                </span>
-                <span className={op04.layoutAccuracy.circularDone >= 2 ? 'text-emerald-300' : 'text-stone-300'}>
-                  Arc {op04.layoutAccuracy.circularDone}/2
-                </span>
-                <span className={op04.layoutAccuracy.punchDone >= 3 ? 'text-emerald-300' : 'text-amber-300'}>
-                  Punch {op04.layoutAccuracy.punchDone}/3
-                </span>
-              </div>
-            )}
-
-            {/* Op 05 compact summary */}
-            {activeOp === 'op05' && op05 && (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-[9px] font-mono tabular-nums">
-                <span className="text-sky-300">Stages {op05.completedStagesCount}/7</span>
-                <span className="text-amber-200">Score {op05.totalScorePct.toFixed(1)}%</span>
-                <span className="text-emerald-300">P:{op05.tolerancePassCount}</span>
-                {op05.toleranceFailCount > 0 && (
-                  <span className="text-red-300">F:{op05.toleranceFailCount}</span>
-                )}
-                <span className={op05.grade === 'INC' ? 'text-stone-400' : 'text-emerald-300'}>
-                  {op05.grade}
-                </span>
-              </div>
-            )}
-
-            {activeOp !== 'op01' && currentError && (
-              <div
-                data-testid={`${activeOp}-error-msg`}
-                className="mt-1 flex items-start gap-1 text-[9px] sm:text-[10px] font-mono text-amber-300 leading-tight"
-              >
-                <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5 text-amber-400" />
-                <span className="line-clamp-2">{currentError}</span>
-              </div>
-            )}
-
-            {/* Step-specific compact live telemetry (Op 01) */}
-            {showingOp01 && op01 && op01.step === 'inspect' && (
-              <div className="mt-1 flex items-center gap-2 text-[9px] font-mono text-sky-300 tabular-nums">
-                <span>Regions {op01.inspectedRegions.length}/7</span>
-                <div className="flex-1 h-1 rounded-xs bg-stone-800 overflow-hidden">
-                  <div
-                    className="h-full bg-sky-400 transition-all"
-                    style={{ width: `${Math.round((op01.inspectedRegions.length / 7) * 100)}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {showingOp01 && op01 && op01.step === 'clean' && (
-              <div className="mt-1 grid grid-cols-2 gap-2 text-[9px] font-mono tabular-nums">
-                <div className="flex items-center gap-1.5 text-amber-300">
-                  <span className="whitespace-nowrap">Brush {op01.brushProgress}%</span>
-                  <div className="flex-1 h-1 rounded-xs bg-stone-800 overflow-hidden">
-                    <div
-                      className="h-full bg-amber-400"
-                      style={{ width: `${op01.brushProgress}%` }}
-                    />
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 text-sky-300">
-                  <span className="whitespace-nowrap">Cloth {op01.clothProgress}%</span>
-                  <div className="flex-1 h-1 rounded-xs bg-stone-800 overflow-hidden">
-                    <div
-                      className="h-full bg-sky-400"
-                      style={{ width: `${op01.clothProgress}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {showingOp01 && op01 && op01.step === 'edges' && (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[9px] font-mono tabular-nums">
-                <span className={op01.edges.front.burrStatus === 'smooth' ? 'text-emerald-300' : 'text-amber-300'}>
-                  Front: {op01.edges.front.burrStatus === 'smooth' ? (op01.edges.front.reinspectedAfterFiling ? 'OK' : 'Re-check') : `${op01.edges.front.filingProgress}%`}
-                </span>
-                <span className={op01.edges.right.burrStatus === 'smooth' ? 'text-emerald-300' : 'text-amber-300'}>
-                  Right: {op01.edges.right.burrStatus === 'smooth' ? (op01.edges.right.reinspectedAfterFiling ? 'OK' : 'Re-check') : `${op01.edges.right.filingProgress}%`}
-                </span>
-              </div>
-            )}
-
-            {showingOp01 && op01 && op01.step === 'vice' && (
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-[9px] font-mono">
-                <span className={op01.viceOpenedSufficiently ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op01.viceOpenedSufficiently ? '✓' : '○'} Open
-                </span>
-                <span className={op01.workpieceSeatedInVice ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op01.workpieceSeatedInVice ? '✓' : '○'} Seated
-                </span>
-                <span className={op01.clamped ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op01.clamped ? '✓' : '○'} Clamped
-                </span>
-                <span className={op01.stabilityChecked ? 'text-emerald-300' : 'text-stone-400'}>
-                  {op01.stabilityChecked ? '✓' : '○'} Verified
-                </span>
-              </div>
-            )}
-
-            {showingOp01 && op01 && op01.step === 'reference' && (op01.ruleCheckedOnEdge || op01.squareCheckedOnEdge) && (
-              <div className="mt-1.5 flex items-center gap-1 flex-wrap">
-                <span className="text-[9px] font-mono text-stone-400 mr-1">Set Datum:</span>
-                {EDGE_SHORT_LABELS.map((edge) => (
-                  <button
-                    key={edge.id}
-                    type="button"
-                    tabIndex={-1}
-                    data-testid={`select-datum-${edge.id}`}
-                    onClick={(e) => {
-                      e.currentTarget.blur();
-                      onSelectReferenceEdge(edge.id);
-                    }}
-                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono border cursor-pointer ${
-                      op01.referenceEdge === edge.id
-                        ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200'
-                        : 'border-amber-500/60 bg-stone-900/90 text-amber-200 hover:bg-amber-900/60'
-                    }`}
-                  >
-                    {edge.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {showingOp01 && op01?.errorMessage && (
-              <div
-                data-testid="op01-error-msg"
-                className="mt-1 flex items-start gap-1 text-[9px] sm:text-[10px] font-mono text-amber-300 leading-tight"
-              >
-                <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5 text-amber-400" />
-                <span className="line-clamp-2">{op01.errorMessage}</span>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Top-Right: Tasks-to-do Card (desktop/tablet only) + Utility Buttons */}
         <div className="flex items-start gap-2 shrink-0">
           {!isMobile && (
@@ -653,52 +217,110 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 pointer-events-auto">
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={snapshot.settings.audioMuted ? 'Unmute audio' : 'Mute audio'}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onToggleMute();
-              }}
-              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded border border-amber-900/60 text-stone-200 hover:text-white hover:border-[#e5a918] cursor-pointer"
-              style={{ backgroundColor: 'rgba(19, 17, 15, 0.88)' }}
-            >
-              {snapshot.settings.audioMuted ? (
-                <VolumeX className="w-4 h-4 text-stone-400" />
-              ) : (
-                <Volume2 className="w-4 h-4 text-[#e5a918]" />
-              )}
-            </button>
+          <div className="flex flex-col items-start gap-1.5 pointer-events-auto">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={snapshot.settings.audioMuted ? 'Unmute audio' : 'Mute audio'}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleMute();
+                }}
+                className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded border border-amber-900/60 text-stone-200 hover:text-white hover:border-[#e5a918] cursor-pointer"
+                style={{ backgroundColor: 'rgba(19, 17, 15, 0.88)' }}
+              >
+                {snapshot.settings.audioMuted ? (
+                  <VolumeX className="w-4 h-4 text-stone-400" />
+                ) : (
+                  <Volume2 className="w-4 h-4 text-[#e5a918]" />
+                )}
+              </button>
 
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Controls help"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onOpenControls();
-              }}
-              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded border border-amber-900/60 text-stone-200 hover:text-white hover:border-[#e5a918] cursor-pointer"
-              style={{ backgroundColor: 'rgba(19, 17, 15, 0.88)' }}
-            >
-              <HelpCircle className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Controls help"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onOpenControls();
+                }}
+                className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded border border-amber-900/60 text-stone-200 hover:text-white hover:border-[#e5a918] cursor-pointer"
+                style={{ backgroundColor: 'rgba(19, 17, 15, 0.88)' }}
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
 
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label="Pause simulation"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onPause();
-              }}
-              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded border border-amber-900/60 text-stone-200 hover:text-white hover:border-[#e5a918] cursor-pointer"
-              style={{ backgroundColor: 'rgba(19, 17, 15, 0.88)' }}
-            >
-              <Pause className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Pause simulation"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onPause();
+                }}
+                className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded border border-amber-900/60 text-stone-200 hover:text-white hover:border-[#e5a918] cursor-pointer"
+                style={{ backgroundColor: 'rgba(19, 17, 15, 0.88)' }}
+              >
+                <Pause className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Quick Action Buttons directly below Volume: TASKS, SAFETY, OPS */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="toggle-task-panel-btn"
+                title="Open Work Area Automatic Task Selection Panel"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleTaskPanel();
+                }}
+                className={`px-2.5 py-1.5 rounded border text-[11px] sm:text-xs font-mono flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-md ${
+                  taskPanelOpen
+                    ? 'border-emerald-400 bg-emerald-900/90 text-emerald-100'
+                    : 'border-emerald-600/80 bg-emerald-950/90 text-emerald-200 hover:border-emerald-300'
+                }`}
+              >
+                <Play className="w-3.5 h-3.5 text-emerald-400" />
+                <span>TASKS</span>
+              </button>
+
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="review-safety-hud-btn"
+                title="Review Safety Checklist"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onOpenSafetyReview();
+                }}
+                className={`px-2.5 py-1.5 rounded border text-[11px] sm:text-xs font-mono flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-md ${
+                  safetyReviewOpen
+                    ? 'border-emerald-400 bg-emerald-900/90 text-emerald-100'
+                    : 'border-emerald-700/80 bg-stone-900/90 text-emerald-300 hover:border-emerald-400'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <span>SAFETY</span>
+              </button>
+
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="open-core-ops-btn"
+                title="Open 5 Main Fitting Operations"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onOpenCoreOps();
+                }}
+                className="px-2.5 py-1.5 rounded border border-sky-500/80 bg-sky-950/90 text-[11px] sm:text-xs font-mono text-sky-200 hover:border-sky-300 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-md"
+              >
+                <Wrench className="w-3.5 h-3.5 text-sky-400" />
+                <span>OPS</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -969,6 +591,38 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
           </div>
         </div>
       )}
+
+      {/* Floating Perform Task Button when approaching any workbench */}
+      {snapshot.activeStationId && !taskPanelOpen && (() => {
+        const nearbyStation = WORKBENCH_STATIONS.find((s) => s.id === snapshot.activeStationId);
+        if (!nearbyStation) return null;
+        return (
+          <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="workbench-perform-task-btn"
+              onClick={() => {
+                if (document.pointerLockElement) document.exitPointerLock?.();
+                onToggleTaskPanel();
+              }}
+              className="group flex items-center gap-2.5 px-4 py-2.5 rounded-full border border-[#f0b929] bg-[#1a150e]/95 hover:bg-[#e5a918] text-amber-50 hover:text-stone-950 shadow-2xl shadow-amber-950/60 transition-all cursor-pointer"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#e5a918] group-hover:bg-stone-950 text-stone-950 group-hover:text-[#f0b929] flex items-center justify-center shrink-0 transition-colors">
+                <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+              </span>
+              <div className="text-left leading-tight">
+                <div className="text-[9.5px] font-mono uppercase tracking-widest text-[#e5a918] group-hover:text-stone-900">
+                  {nearbyStation.code} · {nearbyStation.title.replace(/^Workbench \d+\s*—\s*/, '')}
+                </div>
+                <div className="text-xs sm:text-sm font-bold tracking-wide">
+                  Perform Task
+                </div>
+              </div>
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Desktop Pointer Hint */}
       {snapshot.platform === 'desktop' && !snapshot.pointerLocked && !prompt && !snapshot.heldObjectName && !taskPanelOpen && (

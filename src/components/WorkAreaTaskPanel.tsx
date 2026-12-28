@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AlertTriangle,
+  Camera,
   CheckCircle2,
   Clock,
   Lock,
@@ -8,6 +9,9 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
+  SkipBack,
+  SkipForward,
+  Sliders,
   Square,
   Wrench,
   X,
@@ -19,6 +23,9 @@ import {
   AutoTaskSnapshot,
   AutoTaskStatus,
   AutoTaskViewItem,
+  ManualManipulationParams,
+  TaskCameraMode,
+  TaskManipulationMode,
 } from '../simulation/AutoTaskExecutionState';
 import { StationId } from '../types/workshop';
 
@@ -34,6 +41,13 @@ interface WorkAreaTaskPanelProps {
   onReplayTask: (taskId: string) => { ok: boolean; reason?: string };
   onCancelTask: () => void;
   onResetStation: (stationId: StationId) => void;
+  onSetMode?: (mode: TaskManipulationMode) => void;
+  onSetSpeed?: (speed: number) => void;
+  onSetCameraMode?: (mode: TaskCameraMode) => void;
+  onSeekProgress?: (ratio: number) => void;
+  onStepPhase?: (delta: -1 | 1) => void;
+  onUpdateManualParams?: (partial: Partial<ManualManipulationParams>) => void;
+  onResetManualParams?: () => void;
   onClose: () => void;
 }
 
@@ -85,9 +99,17 @@ export const WorkAreaTaskPanel: React.FC<WorkAreaTaskPanelProps> = ({
   onReplayTask,
   onCancelTask,
   onResetStation,
+  onSetMode,
+  onSetSpeed,
+  onSetCameraMode,
+  onSeekProgress,
+  onStepPhase,
+  onUpdateManualParams,
+  onResetManualParams,
   onClose,
 }) => {
   const [actionError, setActionError] = React.useState<string | null>(null);
+  const [showSlidersInAuto, setShowSlidersInAuto] = React.useState(false);
   const station = WORKBENCH_STATIONS.find((s) => s.id === stationId) ?? WORKBENCH_STATIONS[0];
   const completedCount = tasks.filter((t) => t.status === 'completed').length;
   const pct = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0;
@@ -258,14 +280,252 @@ export const WorkAreaTaskPanel: React.FC<WorkAreaTaskPanelProps> = ({
               {autoTaskSnap.activePhaseExplanation}
             </p>
           )}
-          <div className="mt-1.5 h-1.5 rounded-xs bg-stone-900 overflow-hidden">
-            <div
-              className={`h-full transition-all duration-150 ${
-                activeRuntime.paused ? 'bg-orange-400' : 'bg-sky-400'
+          {/* Mode Toggle (Auto / Manual) + Live Contact Telemetry */}
+          <div className="mt-1.5 flex items-center justify-between gap-1.5">
+            <div className="flex rounded overflow-hidden border border-stone-700 bg-stone-900">
+              {(['auto', 'manual'] as TaskManipulationMode[]).map((m) => {
+                const active = autoTaskSnap.mode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    tabIndex={-1}
+                    data-testid={`task-mode-${m}`}
+                    onClick={() => onSetMode?.(m)}
+                    className={`px-2 py-0.5 text-[9.5px] font-mono uppercase font-semibold cursor-pointer ${
+                      active
+                        ? 'bg-[#e5a918] text-stone-950'
+                        : 'text-stone-300 hover:bg-stone-800'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                );
+              })}
+            </div>
+            <span
+              data-testid="contact-telemetry-badge"
+              className={`px-1.5 py-0.5 rounded border text-[9px] font-mono uppercase truncate ${
+                autoTaskSnap.contact.isTouching
+                  ? 'border-emerald-500/70 bg-emerald-950/70 text-emerald-200'
+                  : autoTaskSnap.contact.isClipping
+                    ? 'border-red-500/70 bg-red-950/70 text-red-200'
+                    : 'border-amber-500/60 bg-amber-950/60 text-amber-200'
               }`}
-              style={{ width: `${autoTaskSnap.activeProgressPct}%` }}
+            >
+              {autoTaskSnap.contact.label}
+            </span>
+          </div>
+
+          {/* Scrubbable Animation Timeline */}
+          <div className="mt-2">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              aria-label="Scrub animation timeline"
+              data-testid="active-task-timeline-scrubber"
+              value={autoTaskSnap.activeProgressPct}
+              onChange={(e) => onSeekProgress?.(Number(e.target.value) / 100)}
+              className="w-full h-1.5 accent-[#e5a918] cursor-pointer"
             />
           </div>
+
+          {/* Speed & Phase Step Controls */}
+          <div className="mt-1.5 flex items-center justify-between gap-1">
+            <div className="flex items-center gap-0.5">
+              {[0.5, 1, 1.5, 2].map((spd) => {
+                const selected = Math.abs(autoTaskSnap.playbackSpeed - spd) < 0.05;
+                return (
+                  <button
+                    key={spd}
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => onSetSpeed?.(spd)}
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono cursor-pointer border ${
+                      selected
+                        ? 'border-sky-400 bg-sky-950/80 text-sky-200 font-semibold'
+                        : 'border-stone-700 bg-stone-900/80 text-stone-400 hover:text-stone-200'
+                    }`}
+                  >
+                    {spd}×
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                tabIndex={-1}
+                title="Previous phase"
+                onClick={() => onStepPhase?.(-1)}
+                className="p-1 rounded border border-stone-700 bg-stone-900 text-stone-200 hover:border-amber-500/70 cursor-pointer"
+              >
+                <SkipBack className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                tabIndex={-1}
+                title="Next phase"
+                onClick={() => onStepPhase?.(1)}
+                className="p-1 rounded border border-stone-700 bg-stone-900 text-stone-200 hover:border-amber-500/70 cursor-pointer"
+              >
+                <SkipForward className="w-3 h-3" />
+              </button>
+              {autoTaskSnap.mode === 'auto' && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  title="Toggle manual tool tuning sliders"
+                  onClick={() => setShowSlidersInAuto((v) => !v)}
+                  className={`p-1 rounded border cursor-pointer ${
+                    showSlidersInAuto
+                      ? 'border-amber-400 bg-amber-950/80 text-amber-200'
+                      : 'border-stone-700 bg-stone-900 text-stone-300'
+                  }`}
+                >
+                  <Sliders className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Camera Angle Presets */}
+          <div className="mt-1.5 flex items-center gap-1 flex-wrap">
+            <Camera className="w-3 h-3 text-stone-400 shrink-0" />
+            {(['follow', 'closeup', 'top', 'side', 'free'] as TaskCameraMode[]).map((cm) => {
+              const active = autoTaskSnap.cameraMode === cm;
+              return (
+                <button
+                  key={cm}
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => onSetCameraMode?.(cm)}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase cursor-pointer border ${
+                    active
+                      ? 'border-[#e5a918] bg-amber-950/80 text-amber-200 font-semibold'
+                      : 'border-stone-700 bg-stone-900/70 text-stone-400 hover:text-stone-200'
+                  }`}
+                >
+                  {cm}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Interactive Tool & Workpiece Manipulation Sliders */}
+          {(autoTaskSnap.mode === 'manual' || showSlidersInAuto) && (
+            <div
+              data-testid="manual-manipulation-panel"
+              className="mt-2 p-2 rounded border border-amber-700/60 bg-stone-950/85 space-y-1.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] font-mono uppercase tracking-wider text-amber-300 font-semibold">
+                  Tool–Workpiece Control
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => onUpdateManualParams?.({ contactOffsetMm: 0 })}
+                    className="px-1.5 py-0.5 rounded border border-emerald-600/70 bg-emerald-950/70 text-emerald-200 text-[8.5px] font-mono cursor-pointer"
+                  >
+                    0mm Flush
+                  </button>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => onResetManualParams?.()}
+                    className="px-1.5 py-0.5 rounded border border-stone-700 bg-stone-900 text-stone-300 text-[8.5px] font-mono cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              <label className="block">
+                <div className="flex justify-between text-[9px] font-mono text-stone-300">
+                  <span>Motion (Pull ◀ / Push ▶)</span>
+                  <span className="tabular-nums">{autoTaskSnap.manualParams.stroke.toFixed(2)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={-1}
+                  max={1}
+                  step={0.02}
+                  value={autoTaskSnap.manualParams.stroke}
+                  onChange={(e) => onUpdateManualParams?.({ stroke: Number(e.target.value) })}
+                  className="w-full h-1 accent-sky-400 cursor-pointer"
+                />
+              </label>
+
+              <label className="block">
+                <div className="flex justify-between text-[9px] font-mono text-stone-300">
+                  <span>Traverse (X / Z)</span>
+                  <span className="tabular-nums">{autoTaskSnap.manualParams.traverse.toFixed(2)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={-1}
+                  max={1}
+                  step={0.02}
+                  value={autoTaskSnap.manualParams.traverse}
+                  onChange={(e) => onUpdateManualParams?.({ traverse: Number(e.target.value) })}
+                  className="w-full h-1 accent-sky-400 cursor-pointer"
+                />
+              </label>
+
+              <label className="block">
+                <div className="flex justify-between text-[9px] font-mono text-stone-300">
+                  <span>Contact Offset (mm)</span>
+                  <span className="tabular-nums">{autoTaskSnap.manualParams.contactOffsetMm.toFixed(1)} mm</span>
+                </div>
+                <input
+                  type="range"
+                  min={-10}
+                  max={60}
+                  step={0.5}
+                  value={autoTaskSnap.manualParams.contactOffsetMm}
+                  onChange={(e) => onUpdateManualParams?.({ contactOffsetMm: Number(e.target.value) })}
+                  className="w-full h-1 accent-emerald-400 cursor-pointer"
+                />
+              </label>
+
+              <label className="block">
+                <div className="flex justify-between text-[9px] font-mono text-stone-300">
+                  <span>Tool Angle (°)</span>
+                  <span className="tabular-nums">{autoTaskSnap.manualParams.toolAngleDeg.toFixed(0)}°</span>
+                </div>
+                <input
+                  type="range"
+                  min={-45}
+                  max={45}
+                  step={1}
+                  value={autoTaskSnap.manualParams.toolAngleDeg}
+                  onChange={(e) => onUpdateManualParams?.({ toolAngleDeg: Number(e.target.value) })}
+                  className="w-full h-1 accent-amber-400 cursor-pointer"
+                />
+              </label>
+
+              <label className="block">
+                <div className="flex justify-between text-[9px] font-mono text-stone-300">
+                  <span>Workpiece Rotation (°)</span>
+                  <span className="tabular-nums">{autoTaskSnap.manualParams.workpieceYawDeg.toFixed(0)}°</span>
+                </div>
+                <input
+                  type="range"
+                  min={-180}
+                  max={180}
+                  step={1}
+                  value={autoTaskSnap.manualParams.workpieceYawDeg}
+                  onChange={(e) => onUpdateManualParams?.({ workpieceYawDeg: Number(e.target.value) })}
+                  className="w-full h-1 accent-purple-400 cursor-pointer"
+                />
+              </label>
+            </div>
+          )}
+
           <div className="mt-1.5 text-[9.5px] text-amber-200/90 leading-tight">
             Workpiece: {activeSpec.workpieceChangesSummary}
           </div>

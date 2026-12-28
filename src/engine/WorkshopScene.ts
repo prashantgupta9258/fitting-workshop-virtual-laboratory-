@@ -20,6 +20,9 @@ import {
   AutoTaskExecutionState,
   AutoTaskSnapshot,
   AutoTaskViewItem,
+  ManualManipulationParams,
+  TaskCameraMode,
+  TaskManipulationMode,
 } from '../simulation/AutoTaskExecutionState';
 import { Op01Snapshot } from '../simulation/WorkpiecePreparationState';
 import { PracticalOpId } from '../config/instructorStagesConfig';
@@ -418,46 +421,64 @@ export class WorkshopScene {
         this.smoothFocusTarget = null;
       }
     } else if (autoControlling && this.autoTaskAnimator.getActiveFocusPoint(this.fpTaskFocus)) {
-      // Follow active workbench task (hand/tool + workpiece contact) in First-Person View too
-      const playerPos = this.playerController.getPosition();
-      const taskStationId = this.autoTaskAnimator.getActiveStationId();
-      if (taskStationId) {
-        const st = WORKBENCH_STATIONS.find((w) => w.id === taskStationId);
-        if (st) {
-          const isLeftBay = st.center.x < 0;
-          const idealStandX = isLeftBay ? st.center.x + 1.58 : st.center.x - 1.58;
-          // Gently track laterally along the bench aisle side so hands & tool stay framed
-          const idealStandZ = THREE.MathUtils.clamp(
-            this.fpTaskFocus.z,
-            st.center.z - st.benchDimensions.width * 0.28,
-            st.center.z + st.benchDimensions.width * 0.28,
-          );
-          const nx = THREE.MathUtils.damp(playerPos.x, idealStandX, 4.5, dt);
-          const nz = THREE.MathUtils.damp(playerPos.z, idealStandZ, 4.5, dt);
-          this.playerController.setPosition({ x: nx, y: 0, z: nz });
+      const taskCamMode = this.autoTasks.getCameraMode();
+      if (taskCamMode !== 'free') {
+        const playerPos = this.playerController.getPosition();
+        const taskStationId = this.autoTaskAnimator.getActiveStationId();
+        if (taskStationId) {
+          const st = WORKBENCH_STATIONS.find((w) => w.id === taskStationId);
+          if (st) {
+            const isLeftBay = st.center.x < 0;
+            const sideSign = isLeftBay ? 1 : -1;
+            let idealStandX = st.center.x + sideSign * 1.58;
+            let idealStandZ = THREE.MathUtils.clamp(
+              this.fpTaskFocus.z,
+              st.center.z - st.benchDimensions.width * 0.28,
+              st.center.z + st.benchDimensions.width * 0.28,
+            );
+            if (taskCamMode === 'closeup') {
+              idealStandX = this.fpTaskFocus.x + sideSign * 0.72;
+              idealStandZ = this.fpTaskFocus.z + 0.14;
+            } else if (taskCamMode === 'top') {
+              idealStandX = this.fpTaskFocus.x + sideSign * 0.48;
+              idealStandZ = this.fpTaskFocus.z;
+            } else if (taskCamMode === 'side') {
+              idealStandX = this.fpTaskFocus.x + sideSign * 0.62;
+              idealStandZ = this.fpTaskFocus.z + 0.56;
+            }
+            const nx = THREE.MathUtils.damp(playerPos.x, idealStandX, 5.2, dt);
+            const nz = THREE.MathUtils.damp(playerPos.z, idealStandZ, 5.2, dt);
+            this.playerController.setPosition({ x: nx, y: 0, z: nz });
+          }
         }
+
+        const eyePos = this.cameraController.camera.position;
+        const toX = this.fpTaskFocus.x - eyePos.x;
+        const toY = this.fpTaskFocus.y - eyePos.y;
+        const toZ = this.fpTaskFocus.z - eyePos.z;
+        const horizDist = Math.max(0.15, Math.hypot(toX, toZ));
+        const desiredYaw = Math.atan2(-toX, -toZ);
+        const desiredPitch =
+          taskCamMode === 'top'
+            ? THREE.MathUtils.clamp(Math.atan2(toY, horizDist), -1.18, -0.78)
+            : THREE.MathUtils.clamp(Math.atan2(toY, horizDist), -0.92, -0.05);
+
+        const currYaw = this.cameraController.getYaw();
+        let deltaYaw = desiredYaw - currYaw;
+        while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+        while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
+        const nextYaw = currYaw + deltaYaw * Math.min(1, dt * 6.5);
+        const currPitch = this.cameraController.getPitch();
+        const nextPitch = THREE.MathUtils.damp(currPitch, desiredPitch, 6.5, dt);
+        this.cameraController.setTargetOrientation(nextYaw, nextPitch);
       }
-
-      const eyePos = this.cameraController.camera.position;
-      const toX = this.fpTaskFocus.x - eyePos.x;
-      const toY = this.fpTaskFocus.y - eyePos.y;
-      const toZ = this.fpTaskFocus.z - eyePos.z;
-      const horizDist = Math.max(0.15, Math.hypot(toX, toZ));
-      const desiredYaw = Math.atan2(-toX, -toZ);
-      const desiredPitch = THREE.MathUtils.clamp(Math.atan2(toY, horizDist), -0.82, -0.05);
-
-      const currYaw = this.cameraController.getYaw();
-      let deltaYaw = desiredYaw - currYaw;
-      while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
-      while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
-      const nextYaw = currYaw + deltaYaw * Math.min(1, dt * 6.0);
-      const currPitch = this.cameraController.getPitch();
-      const nextPitch = THREE.MathUtils.damp(currPitch, desiredPitch, 6.0, dt);
-      this.cameraController.setTargetOrientation(nextYaw, nextPitch);
     }
 
+    const freeCamDuringTask = autoControlling && this.autoTasks.getCameraMode() === 'free';
     const moveResult = this.playerController.update(
-      isInspecting || autoControlling ? { forward: 0, right: 0, sprint: false } : intent,
+      isInspecting || (autoControlling && !freeCamDuringTask)
+        ? { forward: 0, right: 0, sprint: false }
+        : intent,
       this.cameraController.getYaw(),
       dt,
     );
@@ -956,6 +977,34 @@ export class WorkshopScene {
     }
     if (stationId) this.autoTasks.resetStation(stationId);
     else this.autoTasks.resetAll();
+  }
+
+  public setAutoTaskMode(mode: TaskManipulationMode): void {
+    this.autoTasks.setMode(mode);
+  }
+
+  public setAutoTaskSpeed(speed: number): void {
+    this.autoTasks.setPlaybackSpeed(speed);
+  }
+
+  public setAutoTaskCameraMode(mode: TaskCameraMode): void {
+    this.autoTasks.setCameraMode(mode);
+  }
+
+  public seekAutoTask(ratio: number): void {
+    this.autoTaskAnimator.seekToProgress(ratio);
+  }
+
+  public stepAutoTaskPhase(delta: -1 | 1): void {
+    this.autoTaskAnimator.stepPhase(delta);
+  }
+
+  public updateAutoTaskManualParams(partial: Partial<ManualManipulationParams>): void {
+    this.autoTasks.updateManualParams(partial);
+  }
+
+  public resetAutoTaskManualParams(): void {
+    this.autoTasks.resetManualParams();
   }
 
   public focusWorkbench(stationId: StationId): void {

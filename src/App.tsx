@@ -856,6 +856,13 @@ export default function App() {
               }
               onCancelTask={() => sceneRef.current?.cancelAutoTask()}
               onResetStation={(stId) => sceneRef.current?.resetAutoTasks(stId)}
+              onSetMode={(m) => sceneRef.current?.setAutoTaskMode(m)}
+              onSetSpeed={(s) => sceneRef.current?.setAutoTaskSpeed(s)}
+              onSetCameraMode={(cm) => sceneRef.current?.setAutoTaskCameraMode(cm)}
+              onSeekProgress={(r) => sceneRef.current?.seekAutoTask(r)}
+              onStepPhase={(d) => sceneRef.current?.stepAutoTaskPhase(d)}
+              onUpdateManualParams={(p) => sceneRef.current?.updateAutoTaskManualParams(p)}
+              onResetManualParams={() => sceneRef.current?.resetAutoTaskManualParams()}
               onClose={() => setShowTaskPanel(false)}
             />
           )}

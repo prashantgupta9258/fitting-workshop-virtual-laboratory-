@@ -15,6 +15,42 @@ export type AutoTaskStatus =
   | 'completed'
   | 'failed';
 
+export type TaskManipulationMode = 'auto' | 'manual';
+
+export type TaskCameraMode = 'follow' | 'closeup' | 'top' | 'side' | 'free';
+
+export interface ManualManipulationParams {
+  /** Reciprocating stroke motion: -1 (pull) to +1 (push) */
+  stroke: number;
+  /** Lateral traverse across workpiece: -1 to +1 */
+  traverse: number;
+  /** Vertical contact offset in mm relative to exact Box3 flush surface (0 = touching) */
+  contactOffsetMm: number;
+  /** Tool tilt / rocking angle in degrees (-45 to +45) */
+  toolAngleDeg: number;
+  /** Workpiece rotation around Y axis in degrees (-180 to +180) */
+  workpieceYawDeg: number;
+  /** Optional mechanical jaw/caliper/micrometer override in mm */
+  jawOpeningMm: number | null;
+}
+
+export const DEFAULT_MANUAL_PARAMS: ManualManipulationParams = {
+  stroke: 0,
+  traverse: 0,
+  contactOffsetMm: 0,
+  toolAngleDeg: 0,
+  workpieceYawDeg: 0,
+  jawOpeningMm: null,
+};
+
+export interface ContactTelemetry {
+  gapMm: number;
+  isTouching: boolean;
+  isClipping: boolean;
+  label: string;
+  strokePhase: 'push' | 'pull' | 'contact' | 'approach' | 'idle';
+}
+
 export interface AutoTaskRecord {
   status: 'completed' | 'failed';
   startedAt: number;
@@ -69,6 +105,11 @@ export interface AutoTaskSnapshot {
   lastMessage: string | null;
   completedCount: number;
   totalCount: number;
+  playbackSpeed: number;
+  mode: TaskManipulationMode;
+  cameraMode: TaskCameraMode;
+  manualParams: ManualManipulationParams;
+  contact: ContactTelemetry;
 }
 
 export const AUTO_TASK_STORAGE_KEY = 'fwvl_auto_tasks_v1';
@@ -83,6 +124,17 @@ export class AutoTaskExecutionState {
   private active: ActiveAutoTaskRuntime | null = null;
   private lastMessage: string | null = null;
   private lastProgressEmitSec = -1;
+  private playbackSpeed = 1.0;
+  private mode: TaskManipulationMode = 'auto';
+  private cameraMode: TaskCameraMode = 'follow';
+  private manualParams: ManualManipulationParams = { ...DEFAULT_MANUAL_PARAMS };
+  private contact: ContactTelemetry = {
+    gapMm: 0,
+    isTouching: false,
+    isClipping: false,
+    label: 'Idle',
+    strokePhase: 'idle',
+  };
   private listeners = new Set<() => void>();
 
   constructor(private enablePersistence = true) {
@@ -147,9 +199,191 @@ export class AutoTaskExecutionState {
       validationMessage: null,
     };
     this.lastProgressEmitSec = 0;
+    this.manualParams = { ...DEFAULT_MANUAL_PARAMS };
     this.lastMessage = `Starting: ${spec.title}`;
     this.emit();
     return { ok: true };
+  }
+
+  public setPlaybackSpeed(speed: number): void {
+    const clamped = Math.max(0.25, Math.min(3, Number(speed.toFixed(2))));
+    if (this.playbackSpeed === clamped) return;
+    this.playbackSpeed = clamped;
+    this.emit(false);
+  }
+
+  public getPlaybackSpeed(): number {
+    return this.playbackSpeed;
+  }
+
+  public setMode(mode: TaskManipulationMode): void {
+    if (this.mode === mode) return;
+    this.mode = mode;
+    if (mode === 'manual' && this.active) {
+      // Jump straight to the interactive `operate` phase so the user can manipulate tool contact immediately!
+      const spec = getAutoTaskById(this.active.taskId);
+      if (spec) {
+        const opIdx = spec.phases.findIndex((p) => p.id === 'operate');
+        if (opIdx >= 0 && this.active.phaseIndex < opIdx) {
+          this.active.phaseIndex = opIdx;
+          this.active.phaseElapsedSec = spec.phases[opIdx].durationSec * 0.5;
+          this.recomputeTotalElapsed(spec);
+        }
+      }
+      this.active.paused = true;
+      this.lastMessage = 'Manual mode active — use Motion, Traverse, Contact Offset & Angle sliders to manipulate.';
+    } else if (mode === 'auto' && this.active) {
+      this.active.paused = false;
+      this.lastMessage = 'Auto mode active — playing synchronized animation timeline.';
+    }
+    this.emit(false);
+  }
+
+  public getMode(): TaskManipulationMode {
+    return this.mode;
+  }
+
+  public setCameraMode(cameraMode: TaskCameraMode): void {
+    if (this.cameraMode === cameraMode) return;
+    this.cameraMode = cameraMode;
+    this.emit(false);
+  }
+
+  public getCameraMode(): TaskCameraMode {
+    return this.cameraMode;
+  }
+
+  public updateManualParams(partial: Partial<ManualManipulationParams>): void {
+    this.manualParams = {
+      ...this.manualParams,
+      ...partial,
+      stroke: partial.stroke !== undefined ? Math.max(-1, Math.min(1, partial.stroke)) : this.manualParams.stroke,
+      traverse: partial.traverse !== undefined ? Math.max(-1, Math.min(1, partial.traverse)) : this.manualParams.traverse,
+      contactOffsetMm:
+        partial.contactOffsetMm !== undefined
+          ? Math.max(-20, Math.min(80, partial.contactOffsetMm))
+          : this.manualParams.contactOffsetMm,
+      toolAngleDeg:
+        partial.toolAngleDeg !== undefined
+          ? Math.max(-45, Math.min(45, partial.toolAngleDeg))
+          : this.manualParams.toolAngleDeg,
+      workpieceYawDeg:
+        partial.workpieceYawDeg !== undefined
+          ? Math.max(-180, Math.min(180, partial.workpieceYawDeg))
+          : this.manualParams.workpieceYawDeg,
+    };
+    this.emit(false);
+  }
+
+  public resetManualParams(): void {
+    this.manualParams = { ...DEFAULT_MANUAL_PARAMS };
+    this.emit(false);
+  }
+
+  public getManualParams(): ManualManipulationParams {
+    return { ...this.manualParams };
+  }
+
+  public setContactTelemetry(next: ContactTelemetry): void {
+    const changed =
+      Math.abs(next.gapMm - this.contact.gapMm) >= 0.4 ||
+      next.isTouching !== this.contact.isTouching ||
+      next.isClipping !== this.contact.isClipping ||
+      next.strokePhase !== this.contact.strokePhase ||
+      next.label !== this.contact.label;
+    this.contact = next;
+    if (changed) this.emit(false);
+  }
+
+  private recomputeTotalElapsed(spec: AutoTaskSpec): void {
+    if (!this.active) return;
+    let sum = 0;
+    for (let i = 0; i < this.active.phaseIndex; i++) {
+      sum += spec.phases[i].durationSec;
+    }
+    sum += this.active.phaseElapsedSec;
+    this.active.totalElapsedSec = Math.min(spec.estimatedDurationSec, Math.max(0, sum));
+  }
+
+  /** Scrubs the active animation timeline to any normalized position (0..1). */
+  public seekProgress(ratio: number): AutoTaskStepEvent | null {
+    if (!this.active) return null;
+    const spec = getAutoTaskById(this.active.taskId);
+    if (!spec) return null;
+    const clamped = Math.max(0, Math.min(0.999, ratio));
+    const targetSec = clamped * spec.estimatedDurationSec;
+
+    let acc = 0;
+    let phaseIdx = 0;
+    let phaseElapsed = 0;
+    const completedPhases: AutoTaskPhaseId[] = [];
+    for (let i = 0; i < spec.phases.length; i++) {
+      const dur = spec.phases[i].durationSec;
+      if (targetSec < acc + dur || i === spec.phases.length - 1) {
+        phaseIdx = i;
+        phaseElapsed = Math.max(0, Math.min(dur, targetSec - acc));
+        break;
+      }
+      completedPhases.push(spec.phases[i].id);
+      acc += dur;
+    }
+
+    this.active.phaseIndex = phaseIdx;
+    this.active.phaseElapsedSec = phaseElapsed;
+    this.active.totalElapsedSec = targetSec;
+    this.active.completedPhases = completedPhases;
+    const phase = spec.phases[phaseIdx];
+    this.emit(false);
+    return {
+      taskId: spec.id,
+      spec,
+      phaseId: phase.id,
+      phaseProgress: Math.min(1, phaseElapsed / Math.max(0.01, phase.durationSec)),
+      taskProgress: clamped,
+      justEnteredPhase: true,
+      finished: false,
+    };
+  }
+
+  /** Steps forward or backward by whole phases (-1 or +1). */
+  public stepPhase(delta: -1 | 1): AutoTaskStepEvent | null {
+    if (!this.active) return null;
+    const spec = getAutoTaskById(this.active.taskId);
+    if (!spec) return null;
+    const nextIdx = Math.max(0, Math.min(spec.phases.length - 1, this.active.phaseIndex + delta));
+    this.active.phaseIndex = nextIdx;
+    this.active.phaseElapsedSec = spec.phases[nextIdx].id === 'operate' ? spec.phases[nextIdx].durationSec * 0.5 : 0;
+    this.active.completedPhases = spec.phases.slice(0, nextIdx).map((p) => p.id);
+    this.recomputeTotalElapsed(spec);
+    const phase = spec.phases[nextIdx];
+    this.emit(false);
+    return {
+      taskId: spec.id,
+      spec,
+      phaseId: phase.id,
+      phaseProgress: Math.min(1, this.active.phaseElapsedSec / Math.max(0.01, phase.durationSec)),
+      taskProgress: Math.min(1, this.active.totalElapsedSec / Math.max(0.01, spec.estimatedDurationSec)),
+      justEnteredPhase: true,
+      finished: false,
+    };
+  }
+
+  /** Builds a step event for the current paused/manual frame without advancing time. */
+  public getCurrentStepEvent(): AutoTaskStepEvent | null {
+    if (!this.active) return null;
+    const spec = getAutoTaskById(this.active.taskId);
+    if (!spec) return null;
+    const phase = spec.phases[this.active.phaseIndex];
+    if (!phase) return null;
+    return {
+      taskId: spec.id,
+      spec,
+      phaseId: phase.id,
+      phaseProgress: Math.min(1, this.active.phaseElapsedSec / Math.max(0.01, phase.durationSec)),
+      taskProgress: Math.min(1, this.active.totalElapsedSec / Math.max(0.01, spec.estimatedDurationSec)),
+      justEnteredPhase: false,
+      finished: false,
+    };
   }
 
   public pauseTask(): boolean {
@@ -197,7 +431,7 @@ export class AutoTaskExecutionState {
       return null;
     }
 
-    const dt = Math.max(0, Math.min(dtSec, 0.1));
+    const dt = Math.max(0, Math.min(dtSec, 0.1)) * this.playbackSpeed;
     let justEnteredPhase = false;
     if (this.active.totalElapsedSec === 0 && this.active.phaseElapsedSec === 0) {
       justEnteredPhase = true;
@@ -341,6 +575,11 @@ export class AutoTaskExecutionState {
       lastMessage: this.lastMessage,
       completedCount,
       totalCount: AUTO_TASKS.length,
+      playbackSpeed: this.playbackSpeed,
+      mode: this.mode,
+      cameraMode: this.cameraMode,
+      manualParams: { ...this.manualParams },
+      contact: { ...this.contact },
     };
   }
 
