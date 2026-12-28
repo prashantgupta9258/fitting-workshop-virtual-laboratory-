@@ -43,6 +43,14 @@ import { WorkbenchManager } from './WorkbenchManager';
 import { buildWorkshopEnvironment, WorkshopEnvironmentHandle } from './WorkshopEnvironment';
 import { setupWorkshopLighting, WorkshopLightingRig } from './WorkshopLighting';
 import { WorkshopParticles } from './WorkshopParticles';
+import { WorkshopMan } from './WorkshopMan';
+
+export interface ManPromptState {
+  visible: boolean;
+  screenX: number;
+  screenY: number;
+  distance: number;
+}
 import { WorkpieceManager } from './WorkpieceManager';
 
 function detectSoftwareWebGL(): boolean {
@@ -83,6 +91,11 @@ export class WorkshopScene {
   private autoTaskAnimator: AutoTaskAnimator;
   private visualGuidance: VisualGuidance3D;
   private particles: WorkshopParticles;
+  private workshopMan: WorkshopMan;
+  private manPromptWorld = new THREE.Vector3();
+  private manPromptBase = new THREE.Vector3();
+  private manPromptLast: ManPromptState = { visible: false, screenX: 0, screenY: 0, distance: 99 };
+  private manPromptListeners = new Set<(state: ManPromptState) => void>();
   private cancelGLBLoad: () => void = () => {};
   private multiCamEnabled = false;
   private topCam = new THREE.PerspectiveCamera(36, 321 / 183, 0.04, 20);
@@ -177,6 +190,10 @@ export class WorkshopScene {
       obj.matrixAutoUpdate = false;
     });
     this.scene.add(this.environment.group);
+
+    // Lightweight standing workshop technician beside Workbench 01 for the revive-style Perform prompt
+    this.workshopMan = new WorkshopMan({ x: -2.8, y: 0, z: 5.45 }, Math.PI * 0.35);
+    this.scene.add(this.workshopMan.group);
 
     this.objectManager = new ObjectManager(this.simState);
     this.workpieceManager = new WorkpieceManager();
@@ -368,6 +385,8 @@ export class WorkshopScene {
 
     // Advance any active automatic 3D practical task timeline & animations
     this.autoTaskAnimator.update(dt);
+    this.workshopMan.update(dt);
+    this.updateManPrompt();
     const autoControlling = this.autoTaskAnimator.isControllingHands();
 
     // Active First-Person Playing Mode
@@ -1063,6 +1082,57 @@ export class WorkshopScene {
 
   public setMultiCamEnabled(enabled: boolean): void {
     this.multiCamEnabled = enabled;
+  }
+
+  public subscribeManPrompt(cb: (state: ManPromptState) => void): () => void {
+    this.manPromptListeners.add(cb);
+    cb({ ...this.manPromptLast });
+    return () => {
+      this.manPromptListeners.delete(cb);
+    };
+  }
+
+  private updateManPrompt(): void {
+    if (this.manPromptListeners.size === 0) return;
+    const mode = this.simState.getMode();
+    if (mode !== 'playing') {
+      if (this.manPromptLast.visible) {
+        this.manPromptLast = { visible: false, screenX: 0, screenY: 0, distance: 99 };
+        this.manPromptListeners.forEach((cb) => cb({ ...this.manPromptLast }));
+      }
+      return;
+    }
+
+    const cam = this.cameraController.camera;
+    this.workshopMan.getBaseWorldPosition(this.manPromptBase);
+    const dist = cam.position.distanceTo(this.manPromptBase);
+
+    if (dist > 3.8) {
+      if (this.manPromptLast.visible) {
+        this.manPromptLast = { visible: false, screenX: 0, screenY: 0, distance: dist };
+        this.manPromptListeners.forEach((cb) => cb({ ...this.manPromptLast }));
+      }
+      return;
+    }
+
+    this.workshopMan.getPromptWorldPosition(this.manPromptWorld);
+    this.manPromptWorld.project(cam);
+    const inFront = this.manPromptWorld.z >= -1 && this.manPromptWorld.z <= 1;
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    const sx = (this.manPromptWorld.x * 0.5 + 0.5) * w;
+    const sy = (-this.manPromptWorld.y * 0.5 + 0.5) * h;
+    const onScreen = inFront && sx >= -40 && sx <= w + 40 && sy >= -40 && sy <= h + 40;
+
+    const changed =
+      onScreen !== this.manPromptLast.visible ||
+      Math.abs(sx - this.manPromptLast.screenX) >= 1.5 ||
+      Math.abs(sy - this.manPromptLast.screenY) >= 1.5;
+
+    if (changed) {
+      this.manPromptLast = { visible: onScreen, screenX: sx, screenY: sy, distance: dist };
+      this.manPromptListeners.forEach((cb) => cb({ ...this.manPromptLast }));
+    }
   }
 
   public isMultiCamEnabled(): boolean {

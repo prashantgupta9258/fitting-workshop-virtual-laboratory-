@@ -625,7 +625,7 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
       })()}
 
       {/* Desktop Pointer Hint */}
-      {snapshot.platform === 'desktop' && !snapshot.pointerLocked && !prompt && !snapshot.heldObjectName && !taskPanelOpen && (
+      {snapshot.platform === 'desktop' && !snapshot.pointerLocked && !prompt && !snapshot.heldObjectName && !taskPanelOpen && !snapshot.activeStationId && (
         <div
           className="fixed bottom-[104px] right-4 z-10 px-3 py-1.5 rounded border border-amber-900/50 text-[11px] font-mono text-stone-300"
           style={{ backgroundColor: 'rgba(19, 17, 15, 0.82)' }}

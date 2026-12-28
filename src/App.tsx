@@ -16,17 +16,18 @@ import { PracticalAssessmentModal } from './components/PracticalAssessmentModal'
 import { RecordSheetModal } from './components/RecordSheetModal';
 import { SafetyBriefingModal } from './components/SafetyBriefingModal';
 import { SafetyWalkthroughOverlay } from './components/SafetyWalkthroughOverlay';
-import { TaskOutcomeCard } from './components/TaskOutcomeCard';
 import { TitleScreen } from './components/TitleScreen';
 import { VirtualInstructorCard } from './components/VirtualInstructorCard';
 import { WorkAreaTaskPanel } from './components/WorkAreaTaskPanel';
+import { OperationScreen } from './components/OperationScreen';
+import { RevivePerformPrompt } from './components/RevivePerformPrompt';
 import { WorkshopHUD } from './components/WorkshopHUD';
 import { CoreOperationId } from './config/coreOperationsConfig';
 import { AUTO_TASKS } from './config/autoTaskConfig';
 import { MeasurementInstrumentId } from './config/operation02Config';
 import { MANDATORY_SAFETY_PRECAUTIONS } from './config/safetyPrecautionsConfig';
 import { InputManager } from './engine/InputManager';
-import { WorkshopScene } from './engine/WorkshopScene';
+import { ManPromptState, WorkshopScene } from './engine/WorkshopScene';
 import { AutoTaskSnapshot } from './simulation/AutoTaskExecutionState';
 import { CenterFindingSnapshot, CenterFindingState } from './simulation/CenterFindingState';
 import { Op05Snapshot } from './simulation/FinalInspectionState';
@@ -72,9 +73,14 @@ export default function App() {
   const [showAssessmentReport, setShowAssessmentReport] = useState(false);
   const [showTaskPanel, setShowTaskPanel] = useState(false);
   const [taskPanelStationId, setTaskPanelStationId] = useState<StationId>('workbench_01');
+  const [showOperationScreen, setShowOperationScreen] = useState(false);
+  const [manPrompt, setManPrompt] = useState<ManPromptState>({
+    visible: false,
+    screenX: 0,
+    screenY: 0,
+    distance: 99,
+  });
   const [autoTaskSnap, setAutoTaskSnap] = useState<AutoTaskSnapshot | null>(null);
-  const [outcomeTaskId, setOutcomeTaskId] = useState<string | null>(null);
-  const lastOutcomeAtRef = useRef<number>(0);
   const safetyRef = useRef<SafetyChecklistState | null>(null);
   if (!safetyRef.current) {
     safetyRef.current = new SafetyChecklistState(true);
@@ -131,26 +137,11 @@ export default function App() {
     const unsubscribeInstructor = scene.subscribeInstructor((nextInst) => {
       setInstructorSnap(nextInst);
     });
-    let initialAutoTaskHydrated = false;
     const unsubscribeAutoTasks = scene.subscribeAutoTasks((nextTasks) => {
       setAutoTaskSnap(nextTasks);
-      let newestId: string | null = null;
-      let newestAt = lastOutcomeAtRef.current;
-      for (const [tid, rec] of Object.entries(nextTasks.records)) {
-        if (rec.completedAt && rec.completedAt > newestAt) {
-          newestAt = rec.completedAt;
-          newestId = tid;
-        }
-      }
-      if (!initialAutoTaskHydrated) {
-        initialAutoTaskHydrated = true;
-        lastOutcomeAtRef.current = newestAt;
-        return;
-      }
-      if (newestId && newestAt > lastOutcomeAtRef.current) {
-        lastOutcomeAtRef.current = newestAt;
-        setOutcomeTaskId(newestId);
-      }
+    });
+    const unsubscribeManPrompt = scene.subscribeManPrompt((nextPrompt) => {
+      setManPrompt(nextPrompt);
     });
     const unsubscribeCf = centerFindingRef.current!.subscribe(() => {
       setCenterFinding(centerFindingRef.current!.getSnapshot());
@@ -241,6 +232,7 @@ export default function App() {
       unsubscribeOp05();
       unsubscribeInstructor();
       unsubscribeAutoTasks();
+      unsubscribeManPrompt();
       unsubscribeCf();
       unsubscribeSafety();
       scene.dispose();
@@ -467,6 +459,22 @@ export default function App() {
       {/* In-Game HUD */}
       {!isPortraitBlocked && snapshot.mode === 'playing' && (
         <>
+          <RevivePerformPrompt
+            visible={
+              !showOperationScreen &&
+              !anyOverlayOpen &&
+              manPrompt.visible
+            }
+            screenX={manPrompt.screenX}
+            screenY={manPrompt.screenY}
+            holdDurationMs={1000}
+            onComplete={() => setShowOperationScreen(true)}
+          />
+
+          {showOperationScreen && (
+            <OperationScreen onBackToLab={() => setShowOperationScreen(false)} />
+          )}
+
           <WorkshopHUD
             snapshot={snapshot}
             op01={op01}
@@ -572,50 +580,6 @@ export default function App() {
               })()
             }
           />
-
-          {outcomeTaskId && autoTaskSnap?.records[outcomeTaskId] && !autoTaskSnap.active && (() => {
-            const doneSpec = AUTO_TASKS.find((t) => t.id === outcomeTaskId);
-            const benchTasks = doneSpec ? AUTO_TASKS.filter((t) => t.stationId === doneSpec.stationId) : [];
-            const completedOnBench = benchTasks.filter(
-              (t) => autoTaskSnap.records[t.id]?.status === 'completed',
-            ).length;
-            const nextTask = doneSpec
-              ? AUTO_TASKS.find(
-                  (t) =>
-                    t.id !== doneSpec.id &&
-                    autoTaskSnap.records[t.id]?.status !== 'completed' &&
-                    t.dependsOnTaskIds.every(
-                      (dep) => autoTaskSnap.records[dep]?.status === 'completed',
-                    ),
-                ) ?? null
-              : null;
-            return (
-              <TaskOutcomeCard
-                taskId={outcomeTaskId}
-                record={autoTaskSnap.records[outcomeTaskId]}
-                completedOnBench={completedOnBench}
-                totalOnBench={benchTasks.length}
-                nextTask={nextTask}
-                isMobile={snapshot.platform === 'mobile'}
-                onNextTask={(tid) => {
-                  const nextSpec = AUTO_TASKS.find((t) => t.id === tid);
-                  setOutcomeTaskId(null);
-                  if (nextSpec) setTaskPanelStationId(nextSpec.stationId);
-                  sceneRef.current?.startAutoTask(tid);
-                }}
-                onReplay={(tid) => {
-                  setOutcomeTaskId(null);
-                  sceneRef.current?.replayAutoTask(tid);
-                }}
-                onOpenTasks={() => {
-                  if (doneSpec) setTaskPanelStationId(doneSpec.stationId);
-                  setOutcomeTaskId(null);
-                  setShowTaskPanel(true);
-                }}
-                onClose={() => setOutcomeTaskId(null)}
-              />
-            );
-          })()}
 
           {showSafetyWalkthrough && (
             <SafetyWalkthroughOverlay
