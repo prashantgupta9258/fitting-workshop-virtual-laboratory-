@@ -69,35 +69,47 @@ function createKnurlTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Generates crisp engraved 360° degree scale dial texture for Bevel Protractor. */
+/** Generates crisp engraved 360° degree scale dial texture with bold degree numbers for Bevel Protractor. */
 function createProtractorDialTexture(): THREE.CanvasTexture {
-  const size = 256;
+  const size = 512;
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#d3d8de';
+  ctx.fillStyle = '#e2e7ed';
   ctx.fillRect(0, 0, size, size);
 
   const cx = size / 2;
   const cy = size / 2;
-  ctx.strokeStyle = '#1f2937';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 238, 0, Math.PI * 2);
   ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
 
   for (let deg = 0; deg < 360; deg += 5) {
     const rad = (deg * Math.PI) / 180;
     const isMajor = deg % 30 === 0;
+    const isCardinal = deg % 90 === 0;
     const isMid = deg % 10 === 0;
-    const rOuter = 114;
-    const rInner = isMajor ? 92 : isMid ? 100 : 106;
-    ctx.lineWidth = isMajor ? 2.4 : 1.1;
+    const rOuter = 230;
+    const rInner = isCardinal ? 176 : isMajor ? 186 : isMid ? 202 : 214;
+    ctx.strokeStyle = isCardinal ? '#b45309' : '#0f172a';
+    ctx.lineWidth = isCardinal ? 5.5 : isMajor ? 4 : isMid ? 2.4 : 1.5;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(rad) * rInner, cy + Math.sin(rad) * rInner);
     ctx.lineTo(cx + Math.cos(rad) * rOuter, cy + Math.sin(rad) * rOuter);
     ctx.stroke();
+
+    if (isMajor) {
+      const rText = 148;
+      ctx.fillStyle = isCardinal ? '#b45309' : '#0f172a';
+      ctx.font = isCardinal ? 'bold 30px monospace' : 'bold 24px monospace';
+      ctx.fillText(`${deg}°`, cx + Math.cos(rad) * rText, cy + Math.sin(rad) * rText);
+    }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

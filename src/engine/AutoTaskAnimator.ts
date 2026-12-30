@@ -434,14 +434,24 @@ export class AutoTaskAnimator {
     const targetItem = this.objectManager.getItem(ev.spec.targetObjectId);
     if (!toolItem || !targetItem) return;
 
-    targetItem.rootObject.updateWorldMatrix(true, false);
-    this._tmpBox.setFromObject(targetItem.rootObject);
-    if (this._tmpBox.isEmpty()) {
-      targetItem.rootObject.getWorldPosition(this._tmpTargetPos);
+    // Guard against self-referential tasks (e.g. wb01_t1_identify_inspect, wb05_t4_final_signoff)
+    // where toolId === targetObjectId — previously reading its own Box3.max.y every frame caused
+    // a runaway upward feedback loop ("throwing the item up into the ceiling")!
+    const isSelfObject = toolId === ev.spec.targetObjectId;
+
+    if (isSelfObject) {
+      this._tmpTargetPos.copy(this.activeToolStartWorldPos);
+      this._tmpSize.set(0.1, 0.01, 0.06);
     } else {
-      this._tmpBox.getCenter(this._tmpTargetPos);
-      this._tmpBox.getSize(this._tmpSize);
-      this._tmpTargetPos.y = this._tmpBox.max.y;
+      targetItem.rootObject.updateWorldMatrix(true, false);
+      this._tmpBox.setFromObject(targetItem.rootObject);
+      if (this._tmpBox.isEmpty()) {
+        targetItem.rootObject.getWorldPosition(this._tmpTargetPos);
+      } else {
+        this._tmpBox.getCenter(this._tmpTargetPos);
+        this._tmpBox.getSize(this._tmpSize);
+        this._tmpTargetPos.y = this._tmpBox.max.y;
+      }
     }
 
     // Track workpiece contact point continuously for particles & hand alignment
@@ -457,6 +467,62 @@ export class AutoTaskAnimator {
     if (isFixedFixture) {
       toolItem.rootObject.getWorldPosition(this.currentToolWorldPos);
       this.currentToolWorldPos.y += 0.16;
+      return;
+    }
+
+    if (isSelfObject) {
+      const parentSelf = toolItem.rootObject.parent ?? toolItem.homeParent;
+      parentSelf.updateWorldMatrix(true, false);
+      parentSelf.getWorldQuaternion(this._tmpParentQuat);
+      this._tmpInvQuat.copy(this._tmpParentQuat).invert();
+
+      const t = this.simTimeSec;
+      const p = easeInOut(ev.phaseProgress);
+      this._tmpPos.copy(this.activeToolStartWorldPos);
+      let rotX = 0;
+      let rotY = 0;
+      let rotZ = 0;
+
+      if (ev.spec.motionKind === 'report_signoff') {
+        // Real task: keep LAB-05 clipboard steady flat on the desk while hands review & sign off
+        rotX = ev.phaseId === 'operate' ? Math.sin(t * 1.4) * 0.03 : 0;
+        this.currentContactWorldPos.copy(this.activeToolStartWorldPos);
+        this.currentContactWorldPos.y += 0.02;
+      } else {
+        // Real task (wb01_t1_identify_inspect): lift cleanly at fixed height above bench,
+        // rotate gently to inspect all 7 faces/edges/corners, then set right back down!
+        if (ev.phaseId === 'pickup_tool') {
+          this._tmpPos.y += easeOutCubic(ev.phaseProgress) * 0.14;
+        } else if (ev.phaseId === 'move_to_workpiece') {
+          this._tmpPos.y += 0.14;
+        } else if (ev.phaseId === 'operate') {
+          this._tmpPos.y += 0.14 + Math.sin(p * Math.PI) * 0.03;
+          rotY = t * 1.35;
+          rotX = Math.sin(t * 1.0) * 0.45;
+          rotZ = Math.cos(t * 0.85) * 0.2;
+        } else if (ev.phaseId === 'validate') {
+          this._tmpPos.y += 0.14;
+        } else if (ev.phaseId === 'place_back') {
+          this._tmpPos.y += (1 - p) * 0.14;
+        }
+        this.currentContactWorldPos.copy(this._tmpPos);
+      }
+
+      this._tmpEuler.set(rotX, rotY, rotZ, 'YXZ');
+      this._tmpQuat.setFromEuler(this._tmpEuler).premultiply(this.activeToolStartWorldQuat);
+      this.currentToolWorldPos.copy(this._tmpPos);
+      parentSelf.worldToLocal(toolItem.rootObject.position.copy(this._tmpPos));
+      toolItem.rootObject.quaternion.copy(this._tmpInvQuat).multiply(this._tmpQuat);
+      this.tasks.setContactTelemetry({
+        gapMm: 0,
+        isTouching: true,
+        isClipping: false,
+        label:
+          ev.spec.motionKind === 'report_signoff'
+            ? 'STEADY ON DESK'
+            : 'INSPECTING (0.0 mm)',
+        strokePhase: 'contact',
+      });
       return;
     }
 

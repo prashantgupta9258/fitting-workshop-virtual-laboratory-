@@ -27,6 +27,7 @@ import { AUTO_TASKS } from './config/autoTaskConfig';
 import { MeasurementInstrumentId } from './config/operation02Config';
 import { MANDATORY_SAFETY_PRECAUTIONS } from './config/safetyPrecautionsConfig';
 import { InputManager } from './engine/InputManager';
+import { TenOperationId } from './config/tenOperationsConfig';
 import { ManPromptState, WorkshopScene } from './engine/WorkshopScene';
 import { AutoTaskSnapshot } from './simulation/AutoTaskExecutionState';
 import { CenterFindingSnapshot, CenterFindingState } from './simulation/CenterFindingState';
@@ -74,6 +75,7 @@ export default function App() {
   const [showTaskPanel, setShowTaskPanel] = useState(false);
   const [taskPanelStationId, setTaskPanelStationId] = useState<StationId>('workbench_01');
   const [showOperationScreen, setShowOperationScreen] = useState(false);
+  const [initialOpId, setInitialOpId] = useState<TenOperationId | undefined>(undefined);
   const [manPrompt, setManPrompt] = useState<ManPromptState>({
     visible: false,
     screenX: 0,
@@ -290,17 +292,46 @@ export default function App() {
     sceneRef.current?.setMultiCamEnabled(effectiveMultiCam);
   }, [effectiveMultiCam]);
 
+  const relockCanvasPointer = useCallback(() => {
+    if (simStateRef.current?.getSnapshot().platform !== 'desktop') return;
+    if (simStateRef.current?.getMode() !== 'playing') return;
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="workshop-canvas"]');
+    if (canvas && !document.pointerLockElement && typeof canvas.requestPointerLock === 'function') {
+      try {
+        const res = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+        res?.catch?.(() => {});
+      } catch {
+        // Ignore if browser rejects pointer lock outside gesture
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    const onCamKey = (e: KeyboardEvent) => {
-      if (e.code === 'KeyC' && simStateRef.current?.getMode() === 'playing' && !e.repeat) {
-        const tag = (e.target as HTMLElement | null)?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const onShortcutKey = (e: KeyboardEvent) => {
+      if (simStateRef.current?.getMode() !== 'playing' || e.repeat) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.code === 'KeyC') {
         setMultiCamOpen((prev) => !prev);
+      } else if (e.code === 'KeyQ') {
+        e.preventDefault();
+        setShowTaskPanel((prev) => {
+          if (!prev) {
+            if (document.pointerLockElement) document.exitPointerLock?.();
+            const activeSt = simStateRef.current?.getSnapshot().activeStationId ?? 'workbench_01';
+            setTaskPanelStationId(activeSt);
+            return true;
+          } else {
+            setTimeout(() => relockCanvasPointer(), 30);
+            return false;
+          }
+        });
       }
     };
-    window.addEventListener('keydown', onCamKey);
-    return () => window.removeEventListener('keydown', onCamKey);
-  }, []);
+    window.addEventListener('keydown', onShortcutKey);
+    return () => window.removeEventListener('keydown', onShortcutKey);
+  }, [relockCanvasPointer]);
 
   useEffect(() => {
     if (!anyOverlayOpen) return;
@@ -325,7 +356,10 @@ export default function App() {
         else if (showInspectionPanel) setShowInspectionPanel(false);
         else if (showLayoutPanel) setShowLayoutPanel(false);
         else if (showMarkingPanel) setShowMarkingPanel(false);
-        else if (showTaskPanel) setShowTaskPanel(false);
+        else if (showTaskPanel) {
+          setShowTaskPanel(false);
+          setTimeout(() => relockCanvasPointer(), 30);
+        }
         else setActiveMeasurement(null);
       }
     };
@@ -472,7 +506,13 @@ export default function App() {
           />
 
           {showOperationScreen && (
-            <OperationScreen onBackToLab={() => setShowOperationScreen(false)} />
+            <OperationScreen
+              initialOperationId={initialOpId}
+              onBackToLab={() => {
+                setShowOperationScreen(false);
+                setInitialOpId(undefined);
+              }}
+            />
           )}
 
           <WorkshopHUD
@@ -760,27 +800,15 @@ export default function App() {
               }}
               onLaunchOperation={(id: CoreOperationId) => {
                 setShowCoreOps(false);
-                if (id === 'surface_marking') {
-                  const prepReady = Boolean(
-                    op03?.transferredToWb03 &&
-                      op03?.workpieceStability === 'verified' &&
-                      op03?.markingMediumReady &&
-                      op03?.datumConfirmed,
-                  );
-                  setMarkingInitialTab(prepReady ? 'scribe' : 'dye');
-                  setShowMarkingPanel(true);
-                } else if (id === 'center_finding') {
-                  setShowCenterFinding(true);
-                } else if (id === 'try_square_checking') {
-                  sceneRef.current?.setOp05ActiveStage('stage_4_squareness');
-                  setShowInspectionPanel(true);
-                } else if (id === 'divider_usage') {
-                  setLayoutInitialTab('divider');
-                  setShowLayoutPanel(true);
-                } else if (id === 'center_punching') {
-                  setLayoutInitialTab('punch');
-                  setShowLayoutPanel(true);
-                }
+                const opMap: Record<CoreOperationId, TenOperationId> = {
+                  surface_marking: 'surface_marking',
+                  center_finding: 'centre_finding',
+                  try_square_checking: 'try_square',
+                  divider_usage: 'divider',
+                  center_punching: 'layout',
+                };
+                setInitialOpId(opMap[id]);
+                setShowOperationScreen(true);
               }}
               onClose={() => setShowCoreOps(false)}
             />
@@ -842,7 +870,10 @@ export default function App() {
               onStepPhase={(d) => sceneRef.current?.stepAutoTaskPhase(d)}
               onUpdateManualParams={(p) => sceneRef.current?.updateAutoTaskManualParams(p)}
               onResetManualParams={() => sceneRef.current?.resetAutoTaskManualParams()}
-              onClose={() => setShowTaskPanel(false)}
+              onClose={() => {
+                setShowTaskPanel(false);
+                setTimeout(() => relockCanvasPointer(), 30);
+              }}
             />
           )}
 

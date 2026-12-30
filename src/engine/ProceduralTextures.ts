@@ -616,24 +616,42 @@ export function createProceduralTextures(maxAnisotropy: number): TextureBundle {
   chCtx.setLineDash([]);
   const chalkboardColor = track(finalizeTexture(chalkCanvas, true, aniso, 1, 1));
 
-  // 11. Precision Steel Rule
-  const [ruleCanvas, rCtx] = createCanvas(1024, 128);
-  rCtx.fillStyle = '#cfd6dd';
-  rCtx.fillRect(0, 0, 1024, 128);
-  rCtx.fillStyle = '#18222e';
+  // 11. Precision Steel Rule / Vernier Scale (ultra-crisp 2048x256 with EVERY cm numbered!)
+  const [ruleCanvas, rCtx] = createCanvas(2048, 256);
+  rCtx.fillStyle = '#dde3ea';
+  rCtx.fillRect(0, 0, 2048, 256);
+  // Subtle brushed metal highlight bands for real stainless contrast
+  for (let y = 0; y < 256; y += 3) {
+    rCtx.fillStyle = y % 6 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.03)';
+    rCtx.fillRect(0, y, 2048, 1);
+  }
+  rCtx.fillStyle = '#090d12';
+  rCtx.textAlign = 'center';
   for (let mm = 0; mm <= 300; mm++) {
-    const x = 16 + (mm / 300) * 992;
+    const x = 36 + (mm / 300) * 1976;
     const isCm = mm % 10 === 0;
-    const isHalfCm = mm % 5 === 0;
-    const h = isCm ? 38 : isHalfCm ? 26 : 16;
-    rCtx.fillRect(x, 0, isCm ? 2.6 : 1.3, h);
-    if (isCm && mm % 20 === 0) {
-      rCtx.font = 'bold 20px monospace';
-      rCtx.fillText(String(mm / 10), x - 6, 62);
+    const isHalfCm = mm % 5 === 0 && !isCm;
+    const tickW = isCm ? 4.2 : isHalfCm ? 2.6 : 1.8;
+    const tickH = isCm ? 72 : isHalfCm ? 48 : 30;
+    // Highlight 0 mm datum line in amber
+    if (mm === 0) {
+      rCtx.fillStyle = '#d97706';
+      rCtx.fillRect(x - 3, 0, 6, 256);
+      rCtx.fillStyle = '#090d12';
+    } else {
+      rCtx.fillRect(x - tickW / 2, 0, tickW, tickH);
+    }
+    // Mirror bottom edge graduation ticks for double-sided readability
+    rCtx.fillRect(x - tickW / 2, 256 - Math.round(tickH * 0.55), tickW, Math.round(tickH * 0.55));
+    if (isCm) {
+      rCtx.font = 'bold 34px monospace';
+      rCtx.fillText(String(mm / 10), x, 114);
     }
   }
-  rCtx.font = 'bold 16px sans-serif';
-  rCtx.fillText('STAINLESS  300 mm  0.5 mm', 360, 104);
+  rCtx.textAlign = 'left';
+  rCtx.font = 'bold 28px sans-serif';
+  rCtx.fillStyle = '#0f172a';
+  rCtx.fillText('STAINLESS STEEL  ·  300 mm  ·  L.C. 0.5 mm  (cm)', 640, 178);
   const steelRuleColor = track(finalizeTexture(ruleCanvas, true, aniso, 1, 1));
 
   // 12. Technical Drawing Blueprint Sheet (WB-05)

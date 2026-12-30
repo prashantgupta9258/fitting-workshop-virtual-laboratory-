@@ -111,7 +111,7 @@ export class InteractionManager {
     private particles?: WorkshopParticles,
     private onCameraShake?: (amount: number) => void,
   ) {
-    this.raycaster.far = 4.2;
+    this.raycaster.far = 5.5;
   }
 
   public setUiCallbacks(callbacks: {
@@ -1696,7 +1696,7 @@ export class InteractionManager {
       if (!id) continue;
       const meta = this.simState.getInteractableMetadata(id);
       if (!meta || !meta.available || meta.isBenchZone) continue;
-      if (hit.distance > meta.interactionDistance + 0.6) continue;
+      if (hit.distance > meta.interactionDistance + 1.0) continue;
       if (id === snap.clampedInViceId) return false;
       if (meta.pickupEligible) {
         if (this.beginAnimatedPickup(id)) {

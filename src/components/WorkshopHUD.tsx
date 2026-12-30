@@ -616,7 +616,7 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
                   {nearbyStation.code} · {nearbyStation.title.replace(/^Workbench \d+\s*—\s*/, '')}
                 </div>
                 <div className="text-xs sm:text-sm font-bold tracking-wide">
-                  Perform Task
+                  Perform Task <span className="ml-1 text-[10px] font-mono opacity-80">[Q]</span>
                 </div>
               </div>
             </button>
