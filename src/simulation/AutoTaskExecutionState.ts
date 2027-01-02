@@ -24,8 +24,14 @@ export interface ManualManipulationParams {
   stroke: number;
   /** Lateral traverse across workpiece: -1 to +1 */
   traverse: number;
-  /** Vertical contact offset in mm relative to exact Box3 flush surface (0 = touching) */
+  /** Explicit world-space X translation offset in mm (-120 to +120) */
+  offsetXMm: number;
+  /** Vertical contact offset (Y) in mm relative to exact Box3 flush surface (0 = touching) */
   contactOffsetMm: number;
+  /** Explicit world-space Z translation offset in mm (-120 to +120) */
+  offsetZMm: number;
+  /** Tool horizontal X–Z rotation (yaw around Y axis) in degrees (-180 to +180) */
+  toolYawDeg: number;
   /** Tool tilt / rocking angle in degrees (-45 to +45) */
   toolAngleDeg: number;
   /** Workpiece rotation around Y axis in degrees (-180 to +180) */
@@ -37,7 +43,10 @@ export interface ManualManipulationParams {
 export const DEFAULT_MANUAL_PARAMS: ManualManipulationParams = {
   stroke: 0,
   traverse: 0,
+  offsetXMm: 0,
   contactOffsetMm: 0,
+  offsetZMm: 0,
+  toolYawDeg: 0,
   toolAngleDeg: 0,
   workpieceYawDeg: 0,
   jawOpeningMm: null,
@@ -259,10 +268,22 @@ export class AutoTaskExecutionState {
       ...partial,
       stroke: partial.stroke !== undefined ? Math.max(-1, Math.min(1, partial.stroke)) : this.manualParams.stroke,
       traverse: partial.traverse !== undefined ? Math.max(-1, Math.min(1, partial.traverse)) : this.manualParams.traverse,
+      offsetXMm:
+        partial.offsetXMm !== undefined
+          ? Math.max(-120, Math.min(120, partial.offsetXMm))
+          : this.manualParams.offsetXMm,
       contactOffsetMm:
         partial.contactOffsetMm !== undefined
           ? Math.max(-20, Math.min(80, partial.contactOffsetMm))
           : this.manualParams.contactOffsetMm,
+      offsetZMm:
+        partial.offsetZMm !== undefined
+          ? Math.max(-120, Math.min(120, partial.offsetZMm))
+          : this.manualParams.offsetZMm,
+      toolYawDeg:
+        partial.toolYawDeg !== undefined
+          ? Math.max(-180, Math.min(180, partial.toolYawDeg))
+          : this.manualParams.toolYawDeg,
       toolAngleDeg:
         partial.toolAngleDeg !== undefined
           ? Math.max(-45, Math.min(45, partial.toolAngleDeg))

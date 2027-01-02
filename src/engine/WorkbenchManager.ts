@@ -154,20 +154,25 @@ export class WorkbenchManager {
         handleProxy.position.set(dx, h - 0.185, (d - 0.18) / 2 + 0.02);
         drawerGroup.add(handleProxy);
 
+        const isLockedPrepDrawer = station.id === 'workbench_01';
         this.objectManager.register(
           {
             id: `bench_drawer_${station.id}`,
             name: `${station.shortTitle} Storage Drawer`,
             stationId: station.id,
             category: 'fixture',
-            description: 'Heavy-gauge steel under-bench drawer mounted on ball-bearing slides for storing workshop consumables and tools.',
-            specification: 'Steel slide drawer · 340 mm travel',
+            description: isLockedPrepDrawer
+              ? 'Locked storage drawer on Workbench 01.'
+              : 'Heavy-gauge steel under-bench drawer mounted on ball-bearing slides for storing workshop consumables and tools.',
+            specification: isLockedPrepDrawer
+              ? 'Locked · Access disabled'
+              : 'Steel slide drawer · 340 mm travel',
             interactionDistance: 4.5,
-            available: true,
+            available: !isLockedPrepDrawer,
             pickupEligible: false,
             placementEligible: false,
-            hasMechanism: true,
-            secondaryActionLabel: 'Open / Close Drawer',
+            hasMechanism: !isLockedPrepDrawer,
+            secondaryActionLabel: isLockedPrepDrawer ? undefined : 'Open / Close Drawer',
           },
           drawerGroup,
           handleProxy,
@@ -186,14 +191,24 @@ export class WorkbenchManager {
     }
 
     // 3. Worktop Surface (calibrates material to each bench's role)
-    const topMat =
-      station.topSurfaceType === 'hardwood'
-        ? this.materials.wood
-        : station.topSurfaceType === 'granite'
-          ? this.materials.castIronDarkPlate
-          : station.topSurfaceType === 'laminate'
-            ? this.materials.laminateBenchTop
-            : this.materials.mildSteel;
+    let topMat: THREE.Material;
+    if (station.topSurfaceType === 'hardwood') {
+      topMat = this.materials.wood;
+    } else if (station.topSurfaceType === 'granite') {
+      topMat = this.materials.castIronDarkPlate;
+    } else if (station.topSurfaceType === 'laminate') {
+      topMat = this.materials.laminateBenchTop;
+    } else {
+      // Satin matte brushed steel benchtop — eliminates harsh overhead glare in TOP VIEW
+      // while keeping tools & workpieces gleaming high-contrast PBR!
+      const matteSteelTop = this.materials.mildSteel.clone();
+      matteSteelTop.color.setHex(0xadb5bd);
+      matteSteelTop.metalness = 0.32;
+      matteSteelTop.roughness = 0.78;
+      matteSteelTop.envMapIntensity = 0.32;
+      this.extraMats.push(matteSteelTop);
+      topMat = matteSteelTop;
+    }
 
     const topGeo = this.trackGeo(new THREE.BoxGeometry(w, 0.055, d));
     const benchTop = new THREE.Mesh(topGeo, topMat);
@@ -377,7 +392,7 @@ export class WorkbenchManager {
           category: 'fixture',
           description: 'Flat cast-iron support block for resting steel blanks during inspection, cleaning, and edge checks.',
           specification: 'Hardened cast-iron pad',
-          pickupEligible: false,
+          pickupEligible: true,
           placementEligible: true,
           secondaryActionLabel: 'Place Workpiece on Support',
         });
@@ -561,7 +576,7 @@ export class WorkbenchManager {
           category: 'fixture',
           description: 'Precision flat steel support pad for seating the prepared mild-steel workpiece during measurement.',
           specification: 'Ground cast-iron support pad',
-          pickupEligible: false,
+          pickupEligible: true,
           placementEligible: true,
           secondaryActionLabel: 'Place Workpiece on Support',
         });
@@ -752,7 +767,7 @@ export class WorkbenchManager {
           category: 'fixture',
           description: 'Rigid cast-iron support anvil inside the dedicated centre-punching zone to absorb hammer impact.',
           specification: 'Hardened cast-iron V-block & impact pad',
-          pickupEligible: false,
+          pickupEligible: true,
           placementEligible: true,
           secondaryActionLabel: 'Support Workpiece for Punching',
         });

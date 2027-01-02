@@ -363,7 +363,15 @@ export class ToolModelFactory {
     );
     chamferRim.position.y = 0.0015;
 
-    g.add(body, topFinish, chamferRim);
+    // Generous horizontal invisible raycast proxy so picking up the flat steel plate is effortless
+    const hitProxy = new THREE.Mesh(
+      this.track(new THREE.BoxGeometry(0.15, 0.022, 0.11)),
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    hitProxy.userData.isRaycastProxy = true;
+    hitProxy.position.y = 0.011;
+
+    g.add(body, topFinish, chamferRim, hitProxy);
     return g;
   }
 
@@ -1332,12 +1340,14 @@ export class ToolModelFactory {
 
   /**
    * Slotted & Stepped Calibration Specimen (80 × 52 × 24 mm) for WB-02.
+   * Built with non-overlapping wall segments (seated cleanly above base, zero Z-fighting).
    */
   public createTrainingSpecimen(): THREE.Group {
     const g = new THREE.Group();
     const steel = this.materials.stainlessSteel;
     const darkCavity = this.materials.castIronDarkPlate;
 
+    // Solid bottom base (y: 0 -> 0.012)
     const base = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.088, 0.012, 0.056)),
       darkCavity,
@@ -1346,42 +1356,44 @@ export class ToolModelFactory {
     base.castShadow = true;
     base.receiveShadow = true;
 
+    // Upper steel walls seated strictly ON TOP of base (y: 0.012 -> 0.028, height 0.016)
     const leftWall = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.022, 0.028, 0.056)),
+      this.track(new THREE.BoxGeometry(0.022, 0.016, 0.056)),
       steel,
     );
-    leftWall.position.set(-0.033, 0.014, 0);
+    leftWall.position.set(-0.033, 0.02, 0);
     leftWall.castShadow = true;
     leftWall.receiveShadow = true;
 
     const midBridge = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.014, 0.028, 0.056)),
+      this.track(new THREE.BoxGeometry(0.014, 0.016, 0.056)),
       steel,
     );
-    midBridge.position.set(0.012, 0.014, 0);
+    midBridge.position.set(0.012, 0.02, 0);
     midBridge.castShadow = true;
     midBridge.receiveShadow = true;
 
     const rightWall = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.016, 0.028, 0.056)),
+      this.track(new THREE.BoxGeometry(0.016, 0.016, 0.056)),
       steel,
     );
-    rightWall.position.set(0.036, 0.014, 0);
+    rightWall.position.set(0.036, 0.02, 0);
     rightWall.castShadow = true;
     rightWall.receiveShadow = true;
 
+    // Back wall fitted tightly BETWEEN leftWall (-0.022) and midBridge (+0.005)
     const slotBack = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(0.03, 0.028, 0.009)),
+      this.track(new THREE.BoxGeometry(0.027, 0.016, 0.009)),
       steel,
     );
-    slotBack.position.set(-0.009, 0.014, -0.0235);
+    slotBack.position.set(-0.0085, 0.02, -0.0235);
     slotBack.castShadow = true;
 
     const datumStrip = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(0.038, 0.0018, 0.005)),
       this.materials.brass,
     );
-    datumStrip.position.set(0.024, 0.0288, 0.022);
+    datumStrip.position.set(0.024, 0.029, 0.022);
 
     g.add(base, leftWall, midBridge, rightWall, slotBack, datumStrip);
     return g;

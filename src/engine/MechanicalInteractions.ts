@@ -186,6 +186,16 @@ export class MechanicalInteractions {
     const changed = Math.abs(nextVal - st.value) > 0.0001;
     st.value = nextVal;
 
+    // Auto-flip vice toggle direction when hitting the clamped workpiece width limit
+    // so the very next click cleanly OPENS the jaws instead of getting stuck at 60 mm!
+    if (!changed && st.kind === 'bench_vice' && direction === 0) {
+      if (dir < 0 && nextVal <= minLimit + 0.01) {
+        this.viceDirection.set(id, 1);
+      } else if (dir > 0 && nextVal >= st.max - 0.01) {
+        this.viceDirection.set(id, -1);
+      }
+    }
+
     // Auto-clear seated workpiece tracking if vice opened wide? Keep seated until removed.
     if (rootObject && changed) {
       this.applyToObject(id, rootObject);
@@ -195,7 +205,7 @@ export class MechanicalInteractions {
       changed,
       blockedReason:
         !changed && st.kind === 'bench_vice' && st.clampedWorkpieceId && dir < 0
-          ? `Workpiece clamped firmly at ${WORKPIECE_WIDTH_MM} mm.`
+          ? `Workpiece clamped at ${WORKPIECE_WIDTH_MM} mm — click vice again to open jaws and remove.`
           : undefined,
       state: { ...st },
     };

@@ -172,11 +172,13 @@ export function resolveWorkbenchPlacement(params: {
         reason: `Open Bench Vice jaws to at least ${VICE_CLAMP_CLEARANCE_MM} mm first (currently ${Math.round(viceJawOpeningMm)} mm).`,
       };
     }
-    const viceJawCenterZ = 0.28 + 0.053 + (viceJawOpeningMm * 0.001) / 2;
+    // Seat flush & clearly visible between the fixed jaw face (0.28 + 0.053 = 0.333)
+    // and movable jaw at exact 60 mm center (0.363), perched cleanly near top of jaw plates (h + 0.228).
+    const viceJawCenterZ = 0.28 + 0.053 + WORKPIECE_WIDTH_MM * 0.0005;
     return {
       valid: true,
-      localPos: { x: -0.72, y: benchZone.surfaceY + 0.197, z: Math.min(0.41, viceJawCenterZ) },
-      surfaceY: benchZone.surfaceY + 0.197,
+      localPos: { x: -0.72, y: benchZone.surfaceY + 0.228, z: viceJawCenterZ },
+      surfaceY: benchZone.surfaceY + 0.228,
       clampedInVice: true,
     };
   }

@@ -63,22 +63,23 @@ export function createMaterialLibrary(
       map: textures.brushedMetalColor,
       roughnessMap: textures.brushedMetalRoughness,
       normalMap: textures.brushedMetalNormal,
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      metalness: 0.88,
-      roughness: 0.34,
-      envMapIntensity: 1.25,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      metalness: 0.92,
+      roughness: 0.28,
+      envMapIntensity: 1.48,
     }),
   );
 
-  // 2. Cast Iron (sand-cast granular normal map)
+  // 2. Cast Iron (sand-cast granular normal + roughness variation)
   const castIron = track(
     new THREE.MeshStandardMaterial({
       color: 0x3b4046,
       normalMap: textures.castIronNormal,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      metalness: 0.74,
-      roughness: 0.64,
-      envMapIntensity: 0.95,
+      roughnessMap: textures.floorRoughness,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      metalness: 0.78,
+      roughness: 0.58,
+      envMapIntensity: 1.18,
     }),
   );
 
@@ -86,10 +87,11 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0x262b30,
       normalMap: textures.castIronNormal,
-      normalScale: new THREE.Vector2(0.28, 0.28),
-      metalness: 0.82,
-      roughness: 0.3,
-      envMapIntensity: 1.15,
+      roughnessMap: textures.brushedMetalRoughness,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      metalness: 0.86,
+      roughness: 0.26,
+      envMapIntensity: 1.32,
     }),
   );
 
@@ -140,9 +142,11 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0x9b6b3e,
       normalMap: textures.woodNormal,
-      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: textures.woodRoughness,
+      normalScale: new THREE.Vector2(0.55, 0.55),
       metalness: 0.0,
-      roughness: 0.56,
+      roughness: 0.48,
+      envMapIntensity: 0.9,
     }),
   );
 
@@ -310,45 +314,60 @@ export function createMaterialLibrary(
     }),
   );
 
-  // 10. Plastics
+  // 10. Molded Tool-Grip Plastics (subtle micro-grain PBR normal + satin sheen)
   const plasticBlack = track(
     new THREE.MeshStandardMaterial({
       color: 0x1d1f23,
-      metalness: 0.0,
-      roughness: 0.38,
+      normalMap: textures.wallNormal,
+      normalScale: new THREE.Vector2(0.16, 0.16),
+      metalness: 0.02,
+      roughness: 0.36,
+      envMapIntensity: 0.85,
     }),
   );
 
   const plasticRed = track(
     new THREE.MeshStandardMaterial({
       color: 0xc22f26,
-      metalness: 0.0,
-      roughness: 0.36,
+      normalMap: textures.wallNormal,
+      normalScale: new THREE.Vector2(0.14, 0.14),
+      metalness: 0.02,
+      roughness: 0.32,
+      envMapIntensity: 0.9,
     }),
   );
 
   const plasticAmber = track(
     new THREE.MeshStandardMaterial({
       color: 0xde9e18,
-      metalness: 0.0,
-      roughness: 0.34,
+      normalMap: textures.wallNormal,
+      normalScale: new THREE.Vector2(0.14, 0.14),
+      metalness: 0.02,
+      roughness: 0.28,
+      envMapIntensity: 0.95,
     }),
   );
 
   const plasticBrown = track(
     new THREE.MeshStandardMaterial({
       color: 0x5c3c28,
+      normalMap: textures.woodNormal,
+      normalScale: new THREE.Vector2(0.22, 0.22),
       metalness: 0.0,
-      roughness: 0.42,
+      roughness: 0.4,
+      envMapIntensity: 0.8,
     }),
   );
 
   const brass = track(
     new THREE.MeshStandardMaterial({
-      color: 0xcfa346,
-      metalness: 0.92,
-      roughness: 0.24,
-      envMapIntensity: 1.35,
+      color: 0xd4a644,
+      normalMap: textures.brushedMetalNormal,
+      roughnessMap: textures.brushedMetalRoughness,
+      normalScale: new THREE.Vector2(0.26, 0.26),
+      metalness: 0.96,
+      roughness: 0.2,
+      envMapIntensity: 1.55,
     }),
   );
 
@@ -392,9 +411,12 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.steelRuleColor,
-      metalness: 0.9,
-      roughness: 0.2,
-      envMapIntensity: 1.3,
+      normalMap: textures.brushedMetalNormal,
+      roughnessMap: textures.brushedMetalRoughness,
+      normalScale: new THREE.Vector2(0.16, 0.16),
+      metalness: 0.92,
+      roughness: 0.18,
+      envMapIntensity: 1.42,
     }),
   );
 

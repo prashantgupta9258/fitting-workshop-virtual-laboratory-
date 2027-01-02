@@ -79,9 +79,24 @@ export function createOperationToolRig(
   castIronMat: THREE.MeshStandardMaterial,
 ): OperationToolRig {
   const group = new THREE.Group();
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.88 });
-  const handleMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55, metalness: 0.12 });
-  const woodHandleMat = new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.72, metalness: 0.04 });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xdba940,
+    roughness: 0.2,
+    metalness: 0.95,
+    envMapIntensity: 1.5,
+  });
+  const handleMat = new THREE.MeshStandardMaterial({
+    color: 0xb91c1c,
+    roughness: 0.36,
+    metalness: 0.08,
+    envMapIntensity: 0.9,
+  });
+  const woodHandleMat = new THREE.MeshStandardMaterial({
+    color: 0x8a5218,
+    roughness: 0.5,
+    metalness: 0.02,
+    envMapIntensity: 0.85,
+  });
   const blueCoatMat = new THREE.MeshStandardMaterial({
     color: 0x1d4ed8,
     roughness: 0.18,

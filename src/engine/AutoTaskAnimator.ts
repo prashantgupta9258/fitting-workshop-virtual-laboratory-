@@ -82,6 +82,7 @@ export class AutoTaskAnimator {
   private activeToolId: string | null = null;
   private activeToolStartWorldPos = new THREE.Vector3();
   private activeToolStartWorldQuat = new THREE.Quaternion();
+  private activeToolFlatWorldQuat = new THREE.Quaternion();
   private currentToolWorldPos = new THREE.Vector3();
   private currentContactWorldPos = new THREE.Vector3();
   private lastBrushCell = -1;
@@ -218,6 +219,10 @@ export class AutoTaskAnimator {
       toolItem.rootObject.updateWorldMatrix(true, false);
       toolItem.rootObject.getWorldPosition(this.activeToolStartWorldPos);
       toolItem.rootObject.getWorldQuaternion(this.activeToolStartWorldQuat);
+      // Extract purely horizontal (yaw-only, zero X/Z tilt) quaternion so tools captured
+      // from a tilted hand socket ALWAYS sit 100% dead-flat & horizontal during tasks!
+      const flatEuler = new THREE.Euler().setFromQuaternion(this.activeToolStartWorldQuat, 'YXZ');
+      this.activeToolFlatWorldQuat.setFromEuler(new THREE.Euler(0, flatEuler.y, 0, 'YXZ'));
       this.currentToolWorldPos.copy(this.activeToolStartWorldPos);
       this.currentContactWorldPos.copy(this.activeToolStartWorldPos);
     }
@@ -251,7 +256,8 @@ export class AutoTaskAnimator {
   }
 
   public isControllingHands(): boolean {
-    return Boolean(this.tasks.getSnapshot().active);
+    const snap = this.tasks.getSnapshot();
+    return Boolean(snap.active && !snap.active.paused && snap.mode === 'auto');
   }
 
   public getHighlightedToolId(): string | null {
@@ -537,6 +543,7 @@ export class AutoTaskAnimator {
     const manual = this.tasks.getManualParams();
     const liftY = 0.048;
     const userAngleRad = THREE.MathUtils.degToRad(manual.toolAngleDeg);
+    const userYawRad = THREE.MathUtils.degToRad(manual.toolYawDeg);
     const userOffsetM = manual.contactOffsetMm / 1000;
     let rotX = 0;
     let rotY = 0;
@@ -546,16 +553,17 @@ export class AutoTaskAnimator {
     let strokePhase: 'push' | 'pull' | 'contact' | 'approach' | 'idle' = 'approach';
 
     if (isManual) {
-      // Direct user-driven tool manipulation with real Box3 flush contact!
+      // Direct user-driven X, Y, Z tool manipulation — strictly HORIZONTAL by default (rotX=0, rotZ=0)!
       useExactBoxContact = true;
       contactOffsetM = userOffsetM;
       this._tmpPos.copy(this._tmpTargetPos);
-      this._tmpPos.x += manual.traverse * Math.max(0.045, this._tmpSize.x * 0.55);
-      this._tmpPos.z += manual.stroke * Math.max(0.06, this._tmpSize.z * 0.85);
+      this._tmpPos.x += manual.traverse * Math.max(0.045, this._tmpSize.x * 0.55) + manual.offsetXMm / 1000;
+      this._tmpPos.z += manual.stroke * Math.max(0.06, this._tmpSize.z * 0.85) + manual.offsetZMm / 1000;
       rotX = userAngleRad;
-      rotZ = manual.traverse * 0.08;
+      rotY = userYawRad;
+      rotZ = 0; // strictly horizontal across workpiece!
       this._tmpEuler.set(rotX, rotY, rotZ, 'YXZ');
-      this._tmpQuat.setFromEuler(this._tmpEuler).premultiply(this.activeToolStartWorldQuat);
+      this._tmpQuat.setFromEuler(this._tmpEuler).premultiply(this.activeToolFlatWorldQuat);
       strokePhase =
         Math.abs(manual.contactOffsetMm) <= 2.5
           ? manual.stroke > 0.05
@@ -765,11 +773,26 @@ export class AutoTaskAnimator {
         }
       }
 
-      // Layer subtle user angle / offset adjustments even during Auto mode!
-      rotX += userAngleRad;
+      // Keep working tools strictly horizontal & flat during tasks (unless user tilts explicitly)
+      if (
+        ev.spec.motionKind !== 'inspect_rotate' &&
+        ev.spec.motionKind !== 'punch_hammer' &&
+        ev.spec.motionKind !== 'loupe_scan'
+      ) {
+        rotX = userAngleRad;
+        rotZ = 0;
+      } else {
+        rotX += userAngleRad;
+      }
       contactOffsetM += userOffsetM;
       this._tmpEuler.set(rotX, rotY, rotZ, 'YXZ');
-      this._tmpQuat.setFromEuler(this._tmpEuler).premultiply(this.activeToolStartWorldQuat);
+      const useFlatBase =
+        ev.spec.motionKind !== 'inspect_rotate' &&
+        ev.spec.motionKind !== 'punch_hammer' &&
+        ev.spec.motionKind !== 'loupe_scan';
+      this._tmpQuat
+        .setFromEuler(this._tmpEuler)
+        .premultiply(useFlatBase ? this.activeToolFlatWorldQuat : this.activeToolStartWorldQuat);
     } else if (ev.phaseId === 'validate') {
       this._tmpPos.copy(this._tmpTargetPos);
       this._tmpPos.y += liftY + 0.022;

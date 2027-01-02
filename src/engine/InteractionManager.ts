@@ -1166,7 +1166,7 @@ export class InteractionManager {
       this.virtualInstructor?.recordMistake('wrong_target', distractorReason, 'op01');
       this.showStatus(distractorReason, 3.4);
       this.audioManager.playMetalContact();
-      return false;
+      // Still allow picking up & inspecting the distractor block physically!
     }
 
     const began = this.simState.beginReachPickup(targetId);
@@ -1348,7 +1348,28 @@ export class InteractionManager {
     return true;
   }
 
-  private returnHeldToHome(): void {
+  /**
+   * Immediately detaches any held tool back to its home rack/bench position without
+   * waiting for transition callbacks — guarantees tools can never get stuck in hand.
+   */
+  public forceReturnHeldObjectNow(): void {
+    const heldId = this.simState.getSnapshot().heldObjectId;
+    if (!heldId) return;
+    this.exitCloseInspection();
+    const item = this.objectManager.getItem(heldId);
+    if (item) {
+      item.homeParent.add(item.rootObject);
+      item.rootObject.position.copy(item.homePosition);
+      item.rootObject.rotation.copy(item.homeRotation);
+    }
+    this.simState.dropHeldObject();
+    this.hands.clearExternalPoseOverride();
+    this.hands.setAnimationState('idle', 'one_handed', 'relaxed');
+    this.transientHandState = null;
+    this.transientHandTimer = 0;
+  }
+
+  public returnHeldToHome(): void {
     if (this.objectManager.isTransitioning()) return;
     const heldId = this.simState.getSnapshot().heldObjectId;
     if (!heldId) return;
@@ -1408,16 +1429,26 @@ export class InteractionManager {
     const meta = this.simState.getInteractableMetadata(this.currentTargetId);
     if (!meta) return;
 
-    // Clamped workpiece: E checks stability (Step 05) and inspects nearest edge
+    // Clamped workpiece: first E verifies stability; next E automatically releases vice jaws & picks it up!
     if (this.currentTargetId === OP01_WORKPIECE_ID && snap.clampedInViceId === OP01_WORKPIECE_ID) {
+      const wasVerified = this.workpieceManager.op01.getSnapshot().stabilityChecked;
       const ok = this.workpieceManager.op01.confirmStabilityChecked();
       const hitLocal = this.getWorkpieceHitLocal(this.currentHitPoint);
       if (hitLocal) {
         this.workpieceManager.op01.inspectEdge(hitLocal.nearestEdge);
       }
-      if (ok) {
-        this.showStatus('Clamping stability verified! Now check an edge with the Steel Rule or Try Square.', 3.2);
+      if (ok && !wasVerified) {
+        this.showStatus('Clamping stability verified! Press E again to unclamp & remove plate.', 3.4);
         this.audioManager.playInspectClick();
+      } else {
+        const viceItem = this.objectManager.getItem('wb01_bench_vice');
+        this.mechanical.setValue('wb01_bench_vice', 90, viceItem?.rootObject);
+        this.simState.setMechanicalState('wb01_bench_vice', this.mechanical.getReadout('wb01_bench_vice'));
+        this.simState.setClampedInVice(null);
+        this.workpieceManager.op01.setClampedState(false);
+        this.audioManager.playViceTurn();
+        this.beginAnimatedPickup(OP01_WORKPIECE_ID);
+        this.showStatus('Bench Vice released — workpiece removed!', 2.6);
       }
       return;
     }
@@ -1497,6 +1528,7 @@ export class InteractionManager {
           if (res.state.clampedWorkpieceId === OP01_WORKPIECE_ID) {
             op01.setClampedState(false);
           }
+          this.showStatus('Bench Vice jaws opened — press E or click workpiece to remove it!', 3.0);
         }
       }
     }
@@ -1697,7 +1729,20 @@ export class InteractionManager {
       const meta = this.simState.getInteractableMetadata(id);
       if (!meta || !meta.available || meta.isBenchZone) continue;
       if (hit.distance > meta.interactionDistance + 1.0) continue;
-      if (id === snap.clampedInViceId) return false;
+      if (id === snap.clampedInViceId) {
+        const viceItem = this.objectManager.getItem('wb01_bench_vice');
+        this.mechanical.setValue('wb01_bench_vice', 90, viceItem?.rootObject);
+        this.simState.setMechanicalState('wb01_bench_vice', this.mechanical.getReadout('wb01_bench_vice'));
+        this.simState.setClampedInVice(null);
+        this.workpieceManager.op01.setClampedState(false);
+        this.audioManager.playViceTurn();
+        if (this.beginAnimatedPickup(id)) {
+          this.lastMouseActionMs = now;
+          this.showStatus('Bench Vice released — workpiece picked up!', 2.6);
+          return true;
+        }
+        return false;
+      }
       if (meta.pickupEligible) {
         if (this.beginAnimatedPickup(id)) {
           this.lastMouseActionMs = now;

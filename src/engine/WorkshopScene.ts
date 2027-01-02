@@ -393,8 +393,10 @@ export class WorkshopScene {
     const settings = this.simState.getSettings();
     const playSnap = this.simState.getSnapshot();
     const isInspecting = playSnap.isCloseInspecting;
-    // Hide hands only while actively in 3D tool close-inspection; restore immediately upon exiting.
-    const hideHandsForInspect = isInspecting || Boolean(playSnap.inspectingObjectId);
+    // Hide hands during 3D tool close-inspection OR in top/side/closeup contact views
+    const camMode = autoControlling ? this.autoTasks.getCameraMode() : 'follow';
+    const hideHandsForView = camMode === 'top' || camMode === 'side' || camMode === 'closeup';
+    const hideHandsForInspect = isInspecting || Boolean(playSnap.inspectingObjectId) || hideHandsForView;
     this.cameraController.hands.setHandMeshesVisible(!hideHandsForInspect);
     const { dx, dy } = this.inputManager.consumeLookDelta();
     const isWorkingTool = autoControlling
@@ -610,13 +612,15 @@ export class WorkshopScene {
       : instSnap.currentStage.targetObjectId;
     const toolObj = reqToolId ? this.objectManager.getItem(reqToolId)?.rootObject ?? null : null;
     const targetObj = this.objectManager.getItem(resolvedTargetId)?.rootObject ?? null;
+    const hasActiveTask = Boolean(this.autoTasks.getSnapshot().active);
     this.visualGuidance.update(nowMs * 0.001, {
       activeToolObj: toolObj,
       targetObj,
       demoMotion: instSnap.currentStage.demoMotion,
-      demoActive: !autoControlling && instSnap.demoActive,
+      demoActive: !hasActiveTask && !autoControlling && instSnap.demoActive,
       errorFlashActive: instSnap.errorFlashActive,
-      visible: !isInspecting && (autoControlling || !instSnap.allStagesDone),
+      // Hide concentric guidance circles while performing any task (AUTO / MANUAL / PAUSED)
+      visible: !isInspecting && !hasActiveTask && !instSnap.allStagesDone,
       toolId: reqToolId,
     });
   }
@@ -978,6 +982,65 @@ export class WorkshopScene {
     return this.autoTaskAnimator.beginTask(taskId);
   }
 
+  /**
+   * Maps any currently held 3D tool to its corresponding practical task and launches it
+   * so pressing `W` (or clicking the HUD button) lets the player position/operate it directly.
+   */
+  public startTaskForHeldTool(
+    heldToolId: string,
+    mode: TaskManipulationMode = 'manual',
+  ): { ok: boolean; taskId?: string; stationId?: StationId; reason?: string } {
+    const matches: Record<string, string> = {
+      wb01_steel_workpiece: 'wb01_t1_identify_inspect',
+      wb01_steel_brush: 'wb01_t2_clean_surface',
+      wb01_cleaning_cloth: 'wb01_t2_clean_surface',
+      wb01_flat_file_bastard: 'wb01_t4_deburr_edges',
+      wb01_flat_file_smooth: 'wb01_t4_deburr_edges',
+      wb01_steel_rule: 'wb01_t5_verify_datum',
+      wb01_try_square: 'wb01_t5_verify_datum',
+      wb02_steel_rule: 'wb02_t1_steel_rule',
+      wb02_steel_workpiece: 'wb02_t1_steel_rule',
+      wb02_workpiece_support: 'wb02_t1_steel_rule',
+      wb02_training_specimen: 'wb02_t4_inside_gauge',
+      wb02_vernier_caliper: 'wb02_t2_vernier_caliper',
+      wb02_outside_micrometer: 'wb02_t3_outside_micrometer',
+      wb02_inside_gauge: 'wb02_t4_inside_gauge',
+      wb02_depth_micrometer: 'wb02_t5_depth_micrometer',
+      wb03_cleaning_cloth: 'wb03_t1_clean_plate',
+      wb03_marking_medium: 'wb03_t2_apply_dye',
+      wb03_steel_workpiece: 'wb03_t2_apply_dye',
+      wb03_steel_rule: 'wb03_t3_confirm_datum',
+      wb03_vernier_height_gauge: 'wb03_t4_scribe_lines',
+      wb03_surface_gauge: 'wb03_t4_scribe_lines',
+      wb03_scriber: 'wb03_t4_scribe_lines',
+      wb04_workpiece_support: 'wb04_t1_seat_anvil',
+      wb04_steel_workpiece: 'wb04_t1_seat_anvil',
+      wb04_try_square: 'wb04_t2_perp_angular',
+      wb04_bevel_protractor: 'wb04_t2_perp_angular',
+      wb04_scriber: 'wb04_t2_perp_angular',
+      wb04_divider: 'wb04_t3_divider_arcs',
+      wb04_centre_punch: 'wb04_t4_centre_punch',
+      wb04_ball_peen_hammer: 'wb04_t4_centre_punch',
+      wb05_steel_workpiece: 'wb05_t1_dimensional',
+      wb05_steel_rule: 'wb05_t1_dimensional',
+      wb05_vernier_caliper: 'wb05_t1_dimensional',
+      wb05_outside_caliper: 'wb05_t1_dimensional',
+      wb05_try_square: 'wb05_t2_geom_verify',
+      wb05_protractor: 'wb05_t2_geom_verify',
+      wb05_magnifying_glass: 'wb05_t3_loupe_inspect',
+      wb05_inspection_report: 'wb05_t4_final_signoff',
+    };
+    const taskId = matches[heldToolId];
+    if (!taskId) {
+      return { ok: false, reason: 'No task mapped for this item.' };
+    }
+    const res = this.autoTaskAnimator.beginTask(taskId);
+    if (!res.ok) return { ok: false, taskId, reason: res.reason };
+    this.autoTasks.setMode(mode);
+    const activeSt = this.autoTasks.getSnapshot().activeSpec?.stationId;
+    return { ok: true, taskId, stationId: activeSt };
+  }
+
   public pauseAutoTask(): boolean {
     return this.autoTasks.pauseTask();
   }
@@ -992,6 +1055,12 @@ export class WorkshopScene {
 
   public cancelAutoTask(): void {
     this.autoTaskAnimator.cancelActiveTask();
+    this.interactionManager.forceReturnHeldObjectNow();
+  }
+
+  /** Immediately puts back any currently held tool to its home rack/bench position. */
+  public returnHeldObject(): void {
+    this.interactionManager.forceReturnHeldObjectNow();
   }
 
   public resetAutoTasks(stationId?: StationId): void {
@@ -1288,6 +1357,18 @@ export class WorkshopScene {
     const topStart = 76;
     const x = leftMargin;
 
+    // Hide ONLY the skin/sleeve hand meshes in TOP / FRONT / SIDE PiP views so tools inside sockets stay 100% visible!
+    const mainCamMode = this.autoTaskAnimator.isControllingHands()
+      ? this.autoTasks.getCameraMode()
+      : 'follow';
+    const playSnapPip = this.simState.getSnapshot();
+    const shouldKeepHandsVisibleAfterPip =
+      !playSnapPip.isCloseInspecting &&
+      !playSnapPip.inspectingObjectId &&
+      mainCamMode !== 'top' &&
+      mainCamMode !== 'side' &&
+      mainCamMode !== 'closeup';
+    this.cameraController.hands.setHandMeshesVisible(false);
     this.renderer.setScissorTest(true);
     const cams = [this.topCam, this.frontCam, this.sideCam];
     for (let i = 0; i < cams.length; i++) {
@@ -1299,6 +1380,7 @@ export class WorkshopScene {
       this.renderer.clearDepth();
       this.renderer.render(this.scene, cams[i]);
     }
+    this.cameraController.hands.setHandMeshesVisible(shouldKeepHandsVisibleAfterPip);
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, fullW, fullH);
   }

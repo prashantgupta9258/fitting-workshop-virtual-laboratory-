@@ -444,51 +444,127 @@ export const WorkAreaTaskPanel: React.FC<WorkAreaTaskPanelProps> = ({
                 </div>
               </div>
 
-              <label className="block">
-                <div className="flex justify-between text-[9px] font-mono text-stone-300">
-                  <span>Motion (Pull ◀ / Push ▶)</span>
-                  <span className="tabular-nums">{autoTaskSnap.manualParams.stroke.toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={-1}
-                  max={1}
-                  step={0.02}
-                  value={autoTaskSnap.manualParams.stroke}
-                  onChange={(e) => onUpdateManualParams?.({ stroke: Number(e.target.value) })}
-                  className="w-full h-1 accent-sky-400 cursor-pointer"
-                />
-              </label>
+              {/* Manual Play / Pause & Pull / Push quick action buttons */}
+              <div className="grid grid-cols-4 gap-1">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="manual-play-btn"
+                  onClick={() => {
+                    onSetMode?.('auto');
+                    onResumeTask();
+                  }}
+                  className="py-1 px-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[9px] font-mono font-bold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Play className="w-2.5 h-2.5 fill-current" />
+                  PLAY
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="manual-pause-btn"
+                  onClick={() => onPauseTask()}
+                  className="py-1 px-1.5 rounded bg-amber-600 hover:bg-amber-500 text-stone-950 text-[9px] font-mono font-bold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Pause className="w-2.5 h-2.5" />
+                  PAUSE
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="manual-pull-btn"
+                  onClick={() =>
+                    onUpdateManualParams?.({
+                      stroke: Math.max(-1, Number((autoTaskSnap.manualParams.stroke - 0.25).toFixed(2))),
+                    })
+                  }
+                  className="py-1 px-1.5 rounded border border-sky-500/70 bg-sky-950/70 hover:bg-sky-900 text-sky-100 text-[9px] font-mono font-bold cursor-pointer"
+                >
+                  ◀ PULL
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="manual-push-btn"
+                  onClick={() =>
+                    onUpdateManualParams?.({
+                      stroke: Math.min(1, Number((autoTaskSnap.manualParams.stroke + 0.25).toFixed(2))),
+                    })
+                  }
+                  className="py-1 px-1.5 rounded border border-sky-500/70 bg-sky-950/70 hover:bg-sky-900 text-sky-100 text-[9px] font-mono font-bold cursor-pointer"
+                >
+                  PUSH ▶
+                </button>
+              </div>
+
+              {/* Explicit X, Y, Z Tool Translation Controls */}
+              <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                <label className="block">
+                  <div className="flex justify-between text-[8.5px] font-mono text-red-300">
+                    <span>Move X</span>
+                    <span className="tabular-nums">{autoTaskSnap.manualParams.offsetXMm.toFixed(0)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-120}
+                    max={120}
+                    step={2}
+                    data-testid="manual-move-x"
+                    value={autoTaskSnap.manualParams.offsetXMm}
+                    onChange={(e) => onUpdateManualParams?.({ offsetXMm: Number(e.target.value) })}
+                    className="w-full h-1 accent-red-400 cursor-pointer"
+                  />
+                </label>
+
+                <label className="block">
+                  <div className="flex justify-between text-[8.5px] font-mono text-emerald-300">
+                    <span>Move Y</span>
+                    <span className="tabular-nums">{autoTaskSnap.manualParams.contactOffsetMm.toFixed(0)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-10}
+                    max={80}
+                    step={1}
+                    data-testid="manual-move-y"
+                    value={autoTaskSnap.manualParams.contactOffsetMm}
+                    onChange={(e) => onUpdateManualParams?.({ contactOffsetMm: Number(e.target.value) })}
+                    className="w-full h-1 accent-emerald-400 cursor-pointer"
+                  />
+                </label>
+
+                <label className="block">
+                  <div className="flex justify-between text-[8.5px] font-mono text-sky-300">
+                    <span>Move Z</span>
+                    <span className="tabular-nums">{autoTaskSnap.manualParams.offsetZMm.toFixed(0)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-120}
+                    max={120}
+                    step={2}
+                    data-testid="manual-move-z"
+                    value={autoTaskSnap.manualParams.offsetZMm}
+                    onChange={(e) => onUpdateManualParams?.({ offsetZMm: Number(e.target.value) })}
+                    className="w-full h-1 accent-sky-400 cursor-pointer"
+                  />
+                </label>
+              </div>
 
               <label className="block">
                 <div className="flex justify-between text-[9px] font-mono text-stone-300">
-                  <span>Traverse (X / Z)</span>
-                  <span className="tabular-nums">{autoTaskSnap.manualParams.traverse.toFixed(2)}</span>
+                  <span>Rotate X→Z (°)</span>
+                  <span className="tabular-nums">{autoTaskSnap.manualParams.toolYawDeg.toFixed(0)}°</span>
                 </div>
                 <input
                   type="range"
-                  min={-1}
-                  max={1}
-                  step={0.02}
-                  value={autoTaskSnap.manualParams.traverse}
-                  onChange={(e) => onUpdateManualParams?.({ traverse: Number(e.target.value) })}
-                  className="w-full h-1 accent-sky-400 cursor-pointer"
-                />
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between text-[9px] font-mono text-stone-300">
-                  <span>Contact Offset (mm)</span>
-                  <span className="tabular-nums">{autoTaskSnap.manualParams.contactOffsetMm.toFixed(1)} mm</span>
-                </div>
-                <input
-                  type="range"
-                  min={-10}
-                  max={60}
-                  step={0.5}
-                  value={autoTaskSnap.manualParams.contactOffsetMm}
-                  onChange={(e) => onUpdateManualParams?.({ contactOffsetMm: Number(e.target.value) })}
-                  className="w-full h-1 accent-emerald-400 cursor-pointer"
+                  min={-180}
+                  max={180}
+                  step={1}
+                  data-testid="manual-rotate-xz"
+                  value={autoTaskSnap.manualParams.toolYawDeg}
+                  onChange={(e) => onUpdateManualParams?.({ toolYawDeg: Number(e.target.value) })}
+                  className="w-full h-1 accent-orange-400 cursor-pointer"
                 />
               </label>
 
@@ -531,29 +607,36 @@ export const WorkAreaTaskPanel: React.FC<WorkAreaTaskPanelProps> = ({
           </div>
 
           <div className="mt-2 flex items-center gap-1.5">
-            {activeRuntime.paused ? (
-              <button
-                type="button"
-                tabIndex={-1}
-                data-testid="active-task-resume-btn"
-                onClick={onResumeTask}
-                className="flex-1 py-1.5 px-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <Play className="w-3 h-3" />
-                RESUME
-              </button>
-            ) : (
-              <button
-                type="button"
-                tabIndex={-1}
-                data-testid="active-task-pause-btn"
-                onClick={onPauseTask}
-                className="flex-1 py-1.5 px-2 rounded bg-amber-600 hover:bg-amber-500 text-stone-950 text-[10px] font-mono font-semibold flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <Pause className="w-3 h-3" />
-                PAUSE
-              </button>
-            )}
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="active-task-pause-btn"
+              onClick={onPauseTask}
+              disabled={activeRuntime.paused}
+              className={`flex-1 py-1.5 px-2 rounded text-[10px] font-mono font-semibold flex items-center justify-center gap-1 ${
+                activeRuntime.paused
+                  ? 'bg-amber-900/40 text-amber-200/50 border border-amber-800/50 cursor-not-allowed'
+                  : 'bg-amber-600 hover:bg-amber-500 text-stone-950 cursor-pointer'
+              }`}
+            >
+              <Pause className="w-3 h-3" />
+              PAUSE
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="active-task-resume-btn"
+              onClick={onResumeTask}
+              disabled={!activeRuntime.paused}
+              className={`flex-1 py-1.5 px-2 rounded text-[10px] font-mono font-semibold flex items-center justify-center gap-1 ${
+                !activeRuntime.paused
+                  ? 'bg-emerald-950/40 text-emerald-200/50 border border-emerald-900/50 cursor-not-allowed'
+                  : 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer'
+              }`}
+            >
+              <Play className="w-3 h-3" />
+              RESUME
+            </button>
             <button
               type="button"
               tabIndex={-1}

@@ -592,8 +592,27 @@ export const WorkshopHUD: React.FC<WorkshopHUDProps> = ({
         </div>
       )}
 
+      {/* Floating Held-Tool Action Pill when player is holding a tool */}
+      {snapshot.heldObjectId && !taskPanelOpen && (
+        <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="held-tool-perform-btn"
+            onClick={() => {
+              if (document.pointerLockElement) document.exitPointerLock?.();
+              window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true }));
+            }}
+            className="flex items-center gap-2 px-4 py-2 rounded-full border border-[#f0b929] bg-[#1a150e]/95 hover:bg-[#e5a918] text-amber-50 hover:text-stone-950 font-mono text-xs font-bold shadow-2xl cursor-pointer transition-colors"
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span>[W] Perform Tool Task · Set Manually</span>
+          </button>
+        </div>
+      )}
+
       {/* Floating Perform Task Button when approaching any workbench */}
-      {snapshot.activeStationId && !taskPanelOpen && (() => {
+      {snapshot.activeStationId && !taskPanelOpen && !snapshot.heldObjectId && (() => {
         const nearbyStation = WORKBENCH_STATIONS.find((s) => s.id === snapshot.activeStationId);
         if (!nearbyStation) return null;
         return (

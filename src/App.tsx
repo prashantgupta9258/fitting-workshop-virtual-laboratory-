@@ -271,7 +271,6 @@ export default function App() {
   // Safe to display alongside the right-docked Task Panel (zero overlap).
   const isAutoTaskActive = Boolean(autoTaskSnap?.active);
   const nonTaskOverlayOpen =
-    Boolean(activeMeasurement) ||
     showRecordSheet ||
     showMarkingPanel ||
     showOp03Report ||
@@ -314,6 +313,29 @@ export default function App() {
 
       if (e.code === 'KeyC') {
         setMultiCamOpen((prev) => !prev);
+      } else if (e.code === 'KeyW') {
+        const activeTask = sceneRef.current?.getAutoTaskSnapshot().active;
+        if (activeTask) {
+          // Pressing W again during an ongoing task closes/cancels it cleanly
+          e.preventDefault();
+          sceneRef.current?.cancelAutoTask();
+          setShowTaskPanel(false);
+          setTimeout(() => relockCanvasPointer(), 30);
+        } else if (simStateRef.current?.getSnapshot().heldObjectId) {
+          // When holding a tool, pressing W launches its interactive Manual task controls
+          e.preventDefault();
+          const heldId = simStateRef.current?.getSnapshot().heldObjectId;
+          if (heldId) {
+            const res = sceneRef.current?.startTaskForHeldTool(heldId, 'manual');
+            if (res?.ok) {
+              if (document.pointerLockElement) document.exitPointerLock?.();
+              if (res.stationId) setTaskPanelStationId(res.stationId);
+              setShowTaskPanel(true);
+            } else {
+              sceneRef.current?.triggerPrimary();
+            }
+          }
+        }
       } else if (e.code === 'KeyQ') {
         e.preventDefault();
         setShowTaskPanel((prev) => {
@@ -360,7 +382,14 @@ export default function App() {
           setShowTaskPanel(false);
           setTimeout(() => relockCanvasPointer(), 30);
         }
-        else setActiveMeasurement(null);
+        else {
+          setActiveMeasurement(null);
+          // Release any stuck task/tool state when exiting Measurement Panel
+          if (sceneRef.current?.getAutoTaskSnapshot().active) {
+            sceneRef.current.cancelAutoTask();
+          }
+          sceneRef.current?.returnHeldObject();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -664,7 +693,13 @@ export default function App() {
                 if (document.pointerLockElement) document.exitPointerLock?.();
                 setShowRecordSheet(true);
               }}
-              onClose={() => setActiveMeasurement(null)}
+              onClose={() => {
+                setActiveMeasurement(null);
+                if (sceneRef.current?.getAutoTaskSnapshot().active) {
+                  sceneRef.current.cancelAutoTask();
+                }
+                sceneRef.current?.returnHeldObject();
+              }}
             />
           )}
 
